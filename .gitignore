@@ -1,0 +1,23 @@
+# build output
+bin/
+dist/
+*.exe
+*.pdb
+*.res
+
+# what osutools writes to its data folder (normally next to the program,
+# here only if it is run from the repository root)
+*.ini
+grades_*.json
+online_check.json
+score_cache.txt
+backups/
+logs/
+*.part
+*.tmp
+
+# local only: demo data for screenshots, notes, reference pages
+demo/
+TODO.md
+mirror-api.md
+Legacy database file structure*

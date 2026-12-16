@@ -1,0 +1,11 @@
+osutools includes the following third-party software. Their license texts
+are in this folder.
+
+- Odin core library ........ odin.txt     (zlib license)
+- raylib and raygui ........ raylib.txt   (zlib/libpng license), raylib.dll
+- libcurl .................. curl.txt     (curl license)
+  with zlib, zstd, brotli and nghttp2 .... zlib.txt, zstd.txt, brotli.txt, nghttp2.txt
+- osu! (score v1 calculation, adapted) .. osu.txt (MIT licence)
+
+Beatmap downloads are served by mirror.nekoha.moe (https://mirror.nekoha.moe/).
+osutools is a fan project and not affiliated with or endorsed by ppy or osu!.
