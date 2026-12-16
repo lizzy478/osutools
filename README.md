@@ -271,8 +271,9 @@ standardised scoring. Usually they agree; when they don't (for example an SS wit
 S without mods), **Show stable / web differences** in the Grades tab lists those maps.
 
 **Windows or my antivirus warns about osutools. Is it safe?**
-osutools is not code-signed (signing certificates cost money every year), so Windows SmartScreen may
-show "Windows protected your PC" for a new download: click *More info → Run anyway*. Some antivirus
+osutools is not code-signed (signing certificates cost money every year). Your browser may block the
+download as uncommon: choose *Keep* in its download list. Windows SmartScreen may then show "Windows
+protected your PC" on the first start: click *More info → Run anyway*. Some antivirus
 programs also flag it by heuristics: it deletes and moves files and downloads from the internet, which
 looks suspicious to them. The full source code is in this repository, and every release lists the
 SHA-256 of its zip, so you can check that your download is the published one. If your antivirus
