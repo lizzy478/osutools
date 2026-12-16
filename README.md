@@ -270,6 +270,14 @@ osu!stable shows the grade of your highest *classic* score; the website counts y
 standardised scoring. Usually they agree; when they don't (for example an SS with Easy next to a higher-scoring
 S without mods), **Show stable / web differences** in the Grades tab lists those maps.
 
+**Windows or my antivirus warns about osutools. Is it safe?**
+osutools is not code-signed (signing certificates cost money every year), so Windows SmartScreen may
+show "Windows protected your PC" for a new download: click *More info → Run anyway*. Some antivirus
+programs also flag it by heuristics: it deletes and moves files and downloads from the internet, which
+looks suspicious to them. The full source code is in this repository, and every release lists the
+SHA-256 of its zip, so you can check that your download is the published one. If your antivirus
+reports it, please let us know which one; false positives can be reported to the vendor.
+
 **Are my scores deleted when osutools deletes a map?**
 No. Online scores stay on the servers. Local scores and replays live in osu!'s own files and belong to the
 exact version of the map, so they show up again when that version comes back.
