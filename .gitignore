@@ -18,6 +18,6 @@ logs/
 
 # local only: demo data for screenshots, notes, reference pages
 demo/
-TODO.md
+DEV.md
 mirror-api.md
 Legacy database file structure*
