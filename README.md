@@ -296,6 +296,12 @@ That happens when **Backgrounds** were deleted. The maps play normally; osu! onl
 The osu! API allows about one request per second, so thousands of plays take a while. You can cancel at any
 time; the next scan continues where it stopped, and later scans only check maps you played since.
 
+**Cleaning sometimes takes 15 minutes, sometimes 10 seconds. Why?**
+osutools reads every .osu file in your Songs folder, and your antivirus checks each file the first time it is
+opened. It remembers files it has already checked, until it gets new virus definitions (Windows Defender gets
+them regularly, often daily): then the next run waits for it to check all files again. A run right after that one,
+for example **Clean now** after a **Preview (dry run)**, takes seconds again.
+
 **Can I undo a cleanup?**
 With **Move to the Recycle Bin** ticked (the default) everything can be restored from the Recycle Bin.
 Downloaded maps can also simply be downloaded again. The summary says how much went to the Recycle Bin and
