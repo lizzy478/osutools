@@ -2,6 +2,7 @@ package mirror
 
 import "core:encoding/json"
 import "core:fmt"
+import "core:strconv"
 import "core:strings"
 
 import web "../web"
@@ -57,6 +58,9 @@ search_url :: proc(q: Search_Query, page: int, base := DEFAULT_BASE, allocator :
 	// silently drop stars<3, so a semicolon counts as a space here
 	text, _ := strings.replace_all(q.text, ";", " ", context.temp_allocator)
 	if t := strings.trim_space(text); t != "" {
+		if needs_rated_stars(t) {
+			t = strings.concatenate({t, " stars>0"}, context.temp_allocator)
+		}
 		strings.write_string(&b, "&q=")
 		web.url_escape(&b, t)
 	}
@@ -75,6 +79,35 @@ search_url :: proc(q: Search_Query, page: int, base := DEFAULT_BASE, allocator :
 	list(&b, "status", q.statuses)
 	list(&b, "mode", q.modes)
 	return strings.to_string(b)
+}
+
+// The mirror rates some difficulties 0 stars (not computed yet), and 0
+// passes an upper bound like stars<=3: whole sets of 5-star maps then match
+// through one unrated difficulty. With an upper bound above 0 and no lower
+// bound, search_url adds stars>0 (the mirror checks both on the same
+// difficulty). stars<=0 or stars=0 still finds the unrated ones.
+needs_rated_stars :: proc(text: string) -> bool {
+	upper := false
+	rest := text
+	for word in strings.fields_iterator(&rest) {
+		w := strings.to_lower(word, context.temp_allocator)
+		if !strings.has_prefix(w, "stars") {
+			continue
+		}
+		op := w[len("stars"):]
+		switch {
+		case strings.has_prefix(op, ">"), strings.has_prefix(op, "="):
+			return false // a lower bound (or exact value) of its own
+		case strings.has_prefix(op, "<"):
+			v := strings.trim_left(op[1:], "=")
+			if n, ok := strconv.parse_f64(v); ok && n > 0 {
+				upper = true
+			} else {
+				return false // stars<=0 or unreadable: leave it to the mirror
+			}
+		}
+	}
+	return upper
 }
 
 // One page of results (1-based). `bytes` is the size of the answer.
