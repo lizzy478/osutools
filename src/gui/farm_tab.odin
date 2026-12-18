@@ -20,7 +20,7 @@ import scorev1 "../scorev1"
 
 FARM_LEN_NO_LIMIT :: 30  // minutes: the slider's end means "no limit"
 FARM_MIN_MAX :: 100      // million: the "at least" slider's range
-FARM_MAX_LINES :: 2000   // longer lists are cut (and so is the collection)
+FARM_MAX_LINES :: 2000   // longer lists are cut on screen; the collection takes all maps
 
 Farm_Mod :: enum {
 	HD,
@@ -382,6 +382,11 @@ run_farm :: proc(job: ^Job) {
 		free_all(context.temp_allocator)
 	}
 
+	// collection.db has no size limit (an i32 count per collection), and
+	// osu!stable loads collections of many thousand maps: the rest goes in too
+	for row in rows[shown:] {
+		export_add_md5(s, name, row.bm.md5)
+	}
 	if len(rows) > shown {
 		add_line(s, "")
 		add_line(s, TF(.Farm_Cut, len(rows) - shown))
