@@ -110,6 +110,8 @@ App :: struct {
 	farm_mods:       [Farm_Mod]bool,
 }
 
+// The values are stored in osutools.ini (tab=): never reorder them. The
+// order on screen is TAB_ORDER; the labels in .Tabs follow the enum.
 Tab :: enum c.int {
 	Clean,
 	Download,
@@ -117,6 +119,8 @@ Tab :: enum c.int {
 	Database,
 	Score_Farm,
 }
+
+TAB_ORDER :: [len(Tab)]Tab{.Download, .Grades, .Score_Farm, .Clean, .Database}
 
 Grade_Choice :: enum {
 	SS,
@@ -138,6 +142,7 @@ main :: proc() {
 	rl.SetTargetFPS(60)
 
 	app := new(App)
+	app.tab = c.int(TAB_ORDER[0]) // new users start on the first tab
 	app.recycle = true
 	app.db_contents = true
 	app.mark_played = true
@@ -579,8 +584,9 @@ draw_tabs :: proc(app: ^App, r: rl.Rectangle, enabled: bool) {
 	rl.DrawRectangleRec({r.x, line_y, r.width, 1}, border)
 	old_tab := app.tab
 	tab_x := r.x
-	for name, i in names {
-		active := c.int(i) == app.tab
+	for tab in TAB_ORDER {
+		name := names[tab]
+		active := c.int(tab) == app.tab
 		w := max(110, rl.MeasureTextEx(rl.GuiGetFont(), fmt.ctprintf("%s", name), f32(FONT_SIZE), 0).x + 36)
 		t := rl.Rectangle{tab_x, r.y + (active ? 0 : 4), w, r.height - (active ? 0 : 4)}
 		tab_x += w + 4
@@ -604,7 +610,7 @@ draw_tabs :: proc(app: ^App, r: rl.Rectangle, enabled: bool) {
 		size := rl.MeasureTextEx(rl.GuiGetFont(), label, f32(FONT_SIZE), 0)
 		rl.DrawTextEx(rl.GuiGetFont(), label, {t.x + (t.width - size.x) / 2, t.y + (t.height - size.y) / 2 + 1}, f32(FONT_SIZE), 0, text)
 		if hover && rl.IsMouseButtonReleased(.LEFT) {
-			app.tab = c.int(i)
+			app.tab = c.int(tab)
 		}
 	}
 	if app.tab != old_tab {

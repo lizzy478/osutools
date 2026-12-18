@@ -60,7 +60,7 @@ leftover files, `Thumbs.db`, unused images and sounds.
   - cleaning is refused while **osu! is running** (it keeps the map list in memory and would write it back on exit)
   - **osu!lazer** folders are detected and never touched
 
-The window has five tabs: **Clean Songs**, **Download beatmaps**, **Grades**, **Database** and **Score farming**.
+The window has five tabs: **Download beatmaps**, **Grades**, **Score farming**, **Clean Songs** and **Database**.
 Language, the Songs folder, osu! API access, backups, the log and About are under **Settings** (top right); the
 line under the tabs shows which Songs folder is used (click it to change). Rest the mouse on an option for a
 short explanation. Result lists scroll along while they fill.
