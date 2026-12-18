@@ -277,12 +277,14 @@ draw_dl_confirm :: proc(app: ^App) {
 	msg := CN(.Dl_Confirm_Text, n, n, format_bytes(size), note, room)
 	active: c.int
 	res := rl.GuiMessageBox({WINDOW_W / 2 - 340, WINDOW_H / 2 - 150, 680, 300}, C(.Dl_Confirm_Title), msg, C(.Dl_Confirm_Buttons), &active)
-	// 0 while nothing is pressed: only the buttons count (1 = download, 2 = cancel), plus Escape
+	// raygui 5: the result is 1 for every button, the window's X included;
+	// which one was pressed is in `active` (1 = download, 2 = cancel, 0 = X).
+	// Only button 1 acts: cancel, X and Escape just close.
 	switch {
-	case res == 1:
+	case res != 0 && active == 1:
 		app.confirm_dl = false
 		start_grades_download(app)
-	case res == 2, rl.IsKeyPressed(.ESCAPE):
+	case res != 0, rl.IsKeyPressed(.ESCAPE):
 		app.confirm_dl = false
 	}
 }

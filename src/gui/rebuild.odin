@@ -17,14 +17,16 @@ draw_rebuild_confirm :: proc(app: ^App) {
 	rl.DrawRectangle(0, 0, WINDOW_W, WINDOW_H, rl.Fade(rl.BLACK, 0.4))
 	active: i32
 	res := rl.GuiMessageBox({WINDOW_W / 2 - 380, WINDOW_H / 2 - 200, 760, 400}, C(.Rebuild_Title), C(.Rebuild_Text), C(.Rebuild_Buttons), &active)
-	// 0 while nothing is pressed: only the buttons count (1 = put aside, 2 = cancel), plus Escape
+	// raygui 5: the result is 1 for every button, the window's X included;
+	// which one was pressed is in `active` (1 = put aside, 2 = cancel, 0 = X).
+	// Only button 1 acts: cancel, X and Escape just close.
 	switch {
-	case res == 1:
+	case res != 0 && active == 1:
 		app.confirm_rebuild = false
 		if osu_closed_for_db(app) { // osu! may have been started meanwhile
 			put_db_aside(app)
 		}
-	case res == 2, rl.IsKeyPressed(.ESCAPE):
+	case res != 0, rl.IsKeyPressed(.ESCAPE):
 		app.confirm_rebuild = false
 	}
 }

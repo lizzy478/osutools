@@ -1000,15 +1000,16 @@ draw_confirm :: proc(app: ^App) {
 	msg := CF(.Confirm_Text, cstring(&app.songs_buf[0]), where_to, bg_note)
 	active: c.int
 	res := rl.GuiMessageBox({WINDOW_W / 2 - 320, WINDOW_H / 2 - 160, 640, 320}, C(.Confirm_Title), msg, C(.Confirm_Buttons), &active)
-	// this raygui returns 0 while nothing is pressed, so only the buttons
-	// themselves count (1 = Clean now, 2 = Cancel), plus Escape to cancel
+	// raygui 5: the result is 1 for every button, the window's X included;
+	// which one was pressed is in `active` (1 = Clean now, 2 = cancel, 0 = X).
+	// Only button 1 acts: cancel, X and Escape just close.
 	switch {
-	case res == 1:
+	case res != 0 && active == 1:
 		app.confirm_clean = false
 		if osu_closed(app) { // osu! may have been started meanwhile
 			start_clean(app, false)
 		}
-	case res == 2, rl.IsKeyPressed(.ESCAPE):
+	case res != 0, rl.IsKeyPressed(.ESCAPE):
 		app.confirm_clean = false
 	}
 }
