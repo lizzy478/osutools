@@ -158,8 +158,9 @@ Enter your osu! name, pick modes (osu!, taiko, catch, mania, with or without con
 - **List maps** shows every scanned map with the grades you tick, best grade first, and marks the ones that
   are not in your Songs folder. Silver and gold grades are separate here, so you can find, say, the few
   gold S among many silver ones. With "Also by the grade osu!stable shows", maps count by either grade.
-- **Passed only with these mods** lists the maps where every score you set uses one of the ticked mods (EZ, HT,
-  NF): the ones still to pass without them, saved as "OT: with EZ HT NF". **Without full combo** lists the maps
+- **Passed only with these mods** lists the maps where every score you set uses the ticked mods (EZ, HT, NF):
+  the ones still to pass without them. With **any**, each score needs at least one of them ("OT: with EZ HT NF");
+  with **all**, each score needs all of them together ("OT: with EZ+NF"). **Without full combo** lists the maps
   where none of your scores is a full combo, with your best combo and fewest misses ("OT: no FC").
 - **Click a map** in any of these lists (also in the Database tab's grade comparison) to see all your stored
   scores on it: date, mode, grade, accuracy, mods, combo / full combo, misses, pp, classic and standardised score.

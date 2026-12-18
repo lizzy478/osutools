@@ -73,6 +73,7 @@ save_settings :: proc(app: ^App) {
 	for on, m in app.less_mods {
 		flag(&b, fmt.tprintf("only_mod_%v", m), on)
 	}
+	flag(&b, "only_mods_all", app.less_mods_all)
 	fmt.sbprintfln(&b, "farm_mode=%d", app.farm_mode)
 	flag(&b, "farm_converts", app.farm_converts)
 	flag(&b, "farm_taiko_converts", app.farm_taiko_converts)
@@ -160,6 +161,7 @@ load_settings :: proc(app: ^App) {
 		case "farm_taiko_converts": app.farm_taiko_converts = on
 		case "farm_ranked":       app.farm_ranked = on
 		case "farm_gain":         app.farm_gain = on
+		case "only_mods_all":     app.less_mods_all = on
 		case "farm_unplayed":     app.farm_unplayed = on
 		case "log_files":         app.log_files = on
 		case "farm_mode":

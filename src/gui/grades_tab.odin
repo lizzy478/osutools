@@ -147,10 +147,15 @@ draw_grades_controls :: proc(app: ^App, pad, top: f32, running: bool) -> f32 {
 		rl.GuiCheckBox({mod_x, y + 20, 22, 22}, fmt.ctprintf("%v", m), &app.less_mods[m])
 		mod_x += 70
 	}
-	if rl.GuiButton({pad + 230, y + 16, 340, 32}, C(.Btn_Only_Mods)) {
+	// one of the ticked mods per score, or all of them
+	all := c.int(app.less_mods_all ? 1 : 0)
+	rl.GuiToggleGroup({pad + 230, y + 18, 56, 28}, C(.Less_Mods_Any_All), &all)
+	app.less_mods_all = all == 1
+	tip(app, {pad + 230, y + 18, 114, 28}, .Tip_Less_Mods_Any_All)
+	if rl.GuiButton({pad + 360, y + 16, 260, 32}, C(.Btn_Only_Mods)) {
 		start_grades(app, .Grades_Only_Mods)
 	}
-	tip(app, {pad + 230, y + 16, 340, 32}, .Tip_Only_Mods)
+	tip(app, {pad + 360, y + 16, 260, 32}, .Tip_Only_Mods)
 	if rl.GuiButton({pad + 640, y + 16, 284, 32}, C(.Btn_No_FC)) {
 		start_grades(app, .Grades_No_FC)
 	}
@@ -272,6 +277,7 @@ start_grades :: proc(app: ^App, kind: Job_Kind) {
 		refill    = app.refill_sets,
 		stable    = kind == .Grades_List ? app.list_stable : app.dl_stable,
 		less_mods = less,
+		less_mods_all = app.less_mods_all,
 	})
 	if kind == .Grades_Scan {
 		app.full_scan = false // a full scan takes hours: never repeat it by accident

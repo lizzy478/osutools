@@ -66,6 +66,7 @@ App :: struct {
 	list_ranks:      [grades.Rank]bool, // grades tab: grades to list maps of
 	list_stable:     bool, // grades tab: list by the grade osu!stable shows too
 	less_mods:       [Less_Mod]bool, // grades tab: "passed only with these mods"
+	less_mods_all:   bool,           // every score with all ticked mods, not just one of them
 	remove_grades:   [Grade_Choice]bool, // clean tab: delete difficulties with these grades
 	remove_unranked: bool, // delete pending / WIP / graveyard maps the mirror confirms
 	remove_duplicates: bool, // delete copies of sets that are in more than one folder

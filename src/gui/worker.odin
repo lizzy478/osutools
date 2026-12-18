@@ -98,6 +98,7 @@ Job :: struct {
 	wanted:   grades.Ranks,
 	stable:   bool, // grades: the grade osu!stable shows counts too
 	less_mods: Less_Mods, // Grades_Only_Mods: the mods that make a map easier
+	less_mods_all: bool,  // Grades_Only_Mods: every score with all of them
 	set_ids:  []int, // for Grades_Download, owned by the job
 	limit:    int,   // max lookups (testing)
 

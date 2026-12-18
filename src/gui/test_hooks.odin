@@ -339,6 +339,19 @@ parse_test_args :: proc(app: ^App) -> (t: Test_Run) {
 		case "--only-mods":
 			app.tab = c.int(Tab.Grades)
 			t.auto_only_mods = true
+		case "--only-mods-all":
+			// test: "passed only with these mods" with all ticked mods per score
+			app.tab = c.int(Tab.Grades)
+			app.less_mods_all = true
+			t.auto_only_mods = true
+		case "--less-mods":
+			// test: tick exactly these, e.g. EZ,NF
+			if i + 1 < len(argv) {
+				for m in Less_Mod {
+					app.less_mods[m] = strings.contains(argv[i + 1], fmt.tprintf("%v", m))
+				}
+				i += 1
+			}
 		case "--no-fc":
 			app.tab = c.int(Tab.Grades)
 			t.auto_no_fc = true

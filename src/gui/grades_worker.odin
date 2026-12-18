@@ -474,19 +474,22 @@ run_score_list :: proc(job: ^Job) {
 	have_db := len(db.beatmaps) > 0
 	osudb.destroy(&db)
 
-	kind := job.kind == .Grades_Only_Mods ? grades.Score_Filter.Only_Mods : grades.Score_Filter.No_FC
+	kind := grades.Score_Filter.No_FC
+	if job.kind == .Grades_Only_Mods {
+		kind = job.less_mods_all ? .All_Mods : .Only_Mods
+	}
 	mods := make([dynamic]string, context.temp_allocator)
 	for m in Less_Mod {
 		if m in job.less_mods {
 			append(&mods, fmt.aprintf("%v", m, allocator = context.temp_allocator))
 		}
 	}
-	mods_text := strings.clone(less_mods_text(job.less_mods))
+	mods_text := strings.clone(less_mods_text(job.less_mods, kind == .All_Mods ? '+' : ' '))
 	defer delete(mods_text)
 	maps, unknown := grades.find_by_scores(&cache, kind, mods[:], job.filter)
 	defer delete(maps)
 
-	name := kind == .Only_Mods ? fmt.aprintf("%swith %s", collectiondb.PREFIX, mods_text) : strings.clone(collectiondb.PREFIX + "no FC")
+	name := kind != .No_FC ? fmt.aprintf("%swith %s", collectiondb.PREFIX, mods_text) : strings.clone(collectiondb.PREFIX + "no FC")
 	defer delete(name)
 	export_name(s, name)
 	not_local := 0
@@ -498,7 +501,7 @@ run_score_list :: proc(job: ^Job) {
 			info = fmt.tprintf("%s, %s", info, stars_text(f32(m.stars), 2))
 		}
 		extra: string
-		if kind == .Only_Mods {
+		if kind != .No_FC {
 			extra = TF(.Score_Mods_Extra, m.best.mods, decimal(fmt.tprintf("%.2f", m.best.accuracy * 100)))
 		} else {
 			extra = TF(.Score_Combo_Extra, m.max_combo, m.min_misses)
@@ -516,7 +519,7 @@ run_score_list :: proc(job: ^Job) {
 		add_line(s, TF(.Scores_Unknown, unknown))
 	}
 	click_hint(s)
-	if kind == .Only_Mods {
+	if kind != .No_FC {
 		finish(s, TF(.Only_Mods_Summary, len(maps), mods_text, not_local))
 	} else {
 		finish(s, TF(.No_FC_Summary, len(maps), not_local))

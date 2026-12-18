@@ -928,6 +928,7 @@ find_graded :: proc(cache: ^Cache, wanted: Ranks, filter: Mode_Filter, stable: b
 
 Score_Filter :: enum {
 	Only_Mods, // every score of the map uses one of the given mods
+	All_Mods,  // every score of the map uses all of the given mods
 	No_FC,     // no score of the map is a full combo
 }
 
@@ -946,7 +947,7 @@ Score_Map :: struct {
 }
 
 // Maps of the filter's modes whose scores all match `kind`: all set with one
-// of `mods` (EZ, HT, NF ...), or none a full combo. `unknown` counts looked-up
+// of `mods` (EZ, HT, NF ...) or with all of them, or none a full combo. `unknown` counts looked-up
 // maps whose scores are not stored yet (scanned before 0.19).
 find_by_scores :: proc(cache: ^Cache, kind: Score_Filter, mods: []string, filter: Mode_Filter, allocator := context.allocator) -> (maps: [dynamic]Score_Map, unknown: int) {
 	played := make(map[int]^Played, len(cache.played), context.temp_allocator)
@@ -962,6 +963,22 @@ find_by_scores :: proc(cache: ^Cache, kind: Score_Filter, mods: []string, filter
 			}
 		}
 		return false
+	}
+	has_all :: proc(sc: Score_Info, mods: []string) -> bool {
+		have := strings.split(sc.mods, ",", context.temp_allocator)
+		for want in mods {
+			found := false
+			for m in have {
+				if m == want {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return false
+			}
+		}
+		return true
 	}
 	maps = make([dynamic]Score_Map, allocator)
 	for c in cache.checked {
@@ -988,6 +1005,7 @@ find_by_scores :: proc(cache: ^Cache, kind: Score_Filter, mods: []string, filter
 		for sc in c.scores {
 			switch kind {
 			case .Only_Mods: match &&= has_mod(sc, mods)
+			case .All_Mods:  match &&= has_all(sc, mods)
 			case .No_FC:     match &&= !sc.fc
 			}
 			if sc.classic > best.classic || (sc.classic == best.classic && sc.score > best.score) {
