@@ -627,7 +627,7 @@ draw_tabs :: proc(app: ^App, r: rl.Rectangle, enabled: bool) {
 // Language, osu! API access and About: things set once, kept out of the tabs.
 draw_settings :: proc(app: ^App) {
 	rl.DrawRectangle(0, 0, WINDOW_W, WINDOW_H, rl.Fade(rl.BLACK, 0.45))
-	w, h: f32 = 680, 546
+	w, h: f32 = 680, 592
 	x, y := (f32(WINDOW_W) - w) / 2, (f32(WINDOW_H) - h) / 2
 	rl.GuiPanel({x, y, w, h}, C(.Settings_Title))
 	locked := rl.GuiIsLocked() // opened in this frame: see settle in draw
@@ -655,8 +655,18 @@ draw_settings :: proc(app: ^App) {
 	update_install(app)
 	rl.GuiLabel({x + 24, y + 104, w - 48, 20}, install_hint(app))
 
+	// colour scheme (theme.odin), applied at once
+	theme_y := y + 194
+	rl.GuiLabel({x + 24, theme_y, 200, 34}, C(.Theme))
+	theme := c.int(current_theme)
+	rl.GuiToggleGroup({x + w - 224, theme_y, 64, 34}, C(.Theme_Options), &theme)
+	if Theme(theme) != current_theme {
+		apply_theme(Theme(theme))
+		save_settings(app)
+	}
+
 	// whose scores the grade scan asks for (see fill_user), not while a job runs
-	user_y := y + 200
+	user_y := y + 246
 	rl.GuiLabel({x + 24, user_y, 300, 22}, C(.User))
 	rl.GuiLabel({x + 24, user_y + 22, w - 260, 20}, C(.User_Hint))
 	if running {
@@ -667,7 +677,7 @@ draw_settings :: proc(app: ^App) {
 	}
 	rl.GuiEnable()
 
-	api_y := y + 260
+	api_y := y + 306
 	rl.GuiLabel({x + 24, api_y, 300, 20}, C(.Settings_Api))
 	rl.GuiLabel({x + 24, api_y + 22, 300, 20}, C(have_credentials() ? .Settings_Api_Ok : .Settings_Api_Missing))
 	if running { // a scan uses the saved access right now

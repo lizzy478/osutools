@@ -105,7 +105,7 @@ draw_setup :: proc(app: ^App) {
 		prop := c.int(rl.GuiControlProperty.TEXT_COLOR_NORMAL)
 		old := rl.GuiGetStyle(.LABEL, prop)
 		if !st.result_ok {
-			rl.GuiSetStyle(.LABEL, prop, c.int(transmute(i32)u32(0xc0392bff)))
+			rl.GuiSetStyle(.LABEL, prop, c.int(cast(i32)error_color()))
 		}
 		rl.GuiLabel({px + 330, cy, w - 378, 36}, fmt.ctprintf("%s", st.result))
 		rl.GuiSetStyle(.LABEL, prop, old)

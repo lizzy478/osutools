@@ -90,6 +90,8 @@ save_settings :: proc(app: ^App) {
 	fmt.sbprintfln(&b, "tab=%d", app.tab)
 	lang_names := [3]string{"auto", "en", "de"}
 	fmt.sbprintfln(&b, "language=%s", lang_names[clamp(app.lang_setting, 0, 2)])
+	theme_names := [Theme]string{.Light = "light", .Dark = "dark", .Cute = "cute"}
+	fmt.sbprintfln(&b, "theme=%s", theme_names[current_theme])
 	if app.cred_id != "" && app.cred_secret != "" {
 		fmt.sbprintfln(&b, "%s=%s", config.KEY_CLIENT_ID, app.cred_id)
 		fmt.sbprintfln(&b, "%s=%s", config.KEY_SECRET, app.cred_secret)
@@ -142,6 +144,12 @@ load_settings :: proc(app: ^App) {
 		case "remove_duplicates": app.remove_duplicates = on
 		case "remove_outdated":   app.remove_outdated = on
 		case "db_contents":       app.db_contents = on
+		case "theme":
+			switch value {
+			case "dark": apply_theme(.Dark)
+			case "cute": apply_theme(.Cute)
+			case:        apply_theme(.Light)
+			}
 		case "language":
 			switch value {
 			case "en": app.lang_setting = 1

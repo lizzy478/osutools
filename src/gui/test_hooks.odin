@@ -293,6 +293,16 @@ parse_test_args :: proc(app: ^App) -> (t: Test_Run) {
 				case "catch": app.farm_mode = 2
 				}
 			}
+		case "--theme":
+			// test: colour scheme light, dark or cute (theme.odin)
+			if i + 1 < len(argv) {
+				switch argv[i + 1] {
+				case "dark": apply_theme(.Dark)
+				case "cute": apply_theme(.Cute)
+				case:        apply_theme(.Light)
+				}
+				i += 1
+			}
 		case "--songs-later":
 			if i + 1 < len(argv) {
 				t.songs_later = argv[i + 1]
