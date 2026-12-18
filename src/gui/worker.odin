@@ -31,6 +31,8 @@ Job_Kind :: enum {
 	Db_Played,       // played / unplayed by grade: check, or write osu!.db (dry_run = false)
 	Mirror_Search,   // search the mirror, list the sets not in Songs (download tab)
 	Score_Farm,      // maps with the highest possible score v1 score (reads .osu files, cached)
+	Import_Check,    // someone else's collection.db: find the sets missing from Songs (asks the mirror)
+	Import_Save,     // take its collections over into osu!'s collection.db (the maps that are there)
 }
 
 // State shared between the UI thread and the worker. Counters are atomics;
@@ -81,6 +83,7 @@ Shared :: struct {
 	played_n:     int, // atomic, changes the last played check found
 	exports:      [dynamic]Export,  // the Grades tab's last list as collections
 	export_prefix: string,          // osutools' older collections of that kind, replaced on export
+	imp_set_of:   map[string]int,   // MD5 -> set, from the mirror (collection import), kept for taking over
 }
 
 Job :: struct {
@@ -119,6 +122,9 @@ Job :: struct {
 	statuses:        []string, // Mirror_Search: status filter (static strings, the slice is owned)
 	modes:           []string, // Mirror_Search: mode filter, empty = every mode
 	farm:            Farm_Options, // Score_Farm
+	imp_md5s:        []string,   // Import_Check: the MD5s of the ticked collections, owned
+	imp_names:       []string,   // Import_Save: collection names, owned
+	imp_lists:       [][]string, // Import_Save: their MD5s, owned
 	root:            string, // Collection_Export: the osu! folder, owned by the job // Grades_*: sets that lack graded difficulties count as missing; the old folder is recycled after the download
 }
 
@@ -147,7 +153,7 @@ start_job :: proc(job: Job) {
 	}
 	sync.atomic_store(&s.executing, false)
 	sync.atomic_store(&s.ask, Ask_Kind.None)
-	if job.kind == .Grades_Scan || job.kind == .Grades_Select || job.kind == .Mirror_Search {
+	if job.kind == .Grades_Scan || job.kind == .Grades_Select || job.kind == .Mirror_Search || job.kind == .Import_Check {
 		clear(&s.missing)
 		s.missing_kind = job.kind
 		sync.atomic_store(&s.missing_bytes, 0)
@@ -204,6 +210,19 @@ worker_proc :: proc(t: ^thread.Thread) {
 		delete(job.query)
 		delete(job.statuses)
 		delete(job.modes)
+		for m in job.imp_md5s {
+			delete(m)
+		}
+		delete(job.imp_md5s)
+		for n, i in job.imp_names {
+			delete(n)
+			for m in job.imp_lists[i] {
+				delete(m)
+			}
+			delete(job.imp_lists[i])
+		}
+		delete(job.imp_names)
+		delete(job.imp_lists)
 		free(job)
 		sync.mutex_lock(&shared.mutex)
 		summary := strings.clone(shared.summary, context.temp_allocator)
@@ -245,6 +264,10 @@ worker_proc :: proc(t: ^thread.Thread) {
 		run_mirror_search(job)
 	case .Score_Farm:
 		run_farm(job)
+	case .Import_Check:
+		run_import_check(job)
+	case .Import_Save:
+		run_import_save(job)
 	}
 }
 

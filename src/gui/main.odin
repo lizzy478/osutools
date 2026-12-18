@@ -64,6 +64,7 @@ App :: struct {
 	search_status:   [Map_Status]bool,
 	search_modes:    [osuclean.Game_Mode]bool,
 	confirm_dl:      bool, // the "download the search's sets" question is open
+	imp:             Import_View, // download tab: a collection.db to import
 	list_ranks:      [grades.Rank]bool, // grades tab: grades to list maps of
 	list_stable:     bool, // grades tab: list by the grade osu!stable shows too
 	less_mods:       [Less_Mod]bool, // grades tab: "passed only with these mods"
@@ -196,6 +197,7 @@ main :: proc() {
 		confirm_shown := false
 		replace_started := false
 		collection_started := false
+		imp_save_started := false
 		played_confirmed := false
 	}
 
@@ -278,6 +280,9 @@ main :: proc() {
 			if test.auto_no_fc && frame == 5 {
 				start_grades(app, .Grades_No_FC)
 			}
+			if test.imp_check && frame == 5 {
+				start_import_check(app)
+			}
 			if test.auto_search && frame == 5 {
 				start_mirror_search(app)
 			}
@@ -289,6 +294,11 @@ main :: proc() {
 			if test.auto_download && !download_started && frame > 10 && !sync.atomic_load(&app.shared.running) {
 				download_started = true
 				start_grades_download(app)
+			}
+			if test.imp_save && !imp_save_started && frame > 10 && (!test.auto_download || download_started) && !sync.atomic_load(&app.shared.running) {
+				imp_save_started = true
+				start_import_save(app, test.imp_yes)
+				idle_frames = 0
 			}
 			if test.then_collection && !collection_started && frame > 10 && !sync.atomic_load(&app.shared.running) {
 				collection_started = true
@@ -341,7 +351,7 @@ draw_ui :: proc(app: ^App) {
 	before := dialogs_open(app)
 	// dialogs are modal: the controls behind them don't react
 	asking := sync.atomic_load(&s.ask) != .None
-	if app.confirm_clean || app.confirm_played || app.confirm_dl || app.confirm_rebuild || app.backups.open || app.extras.open || app.scores.open || app.setup.open || app.info_box != .None || app.settings_open || asking {
+	if app.confirm_clean || app.confirm_played || app.confirm_dl || app.imp.confirm || app.confirm_rebuild || app.backups.open || app.extras.open || app.scores.open || app.setup.open || app.info_box != .None || app.settings_open || asking {
 		rl.GuiLock()
 	}
 
@@ -416,7 +426,9 @@ draw_ui :: proc(app: ^App) {
 		stats = CF(.Stats_Db_Online, done, total)
 	case .Score_Farm:
 		stats = CF(.Stats_Farm, done, total)
-	case .Collection_Export, .Db_Grades, .Db_Played, .Mirror_Search:
+	case .Import_Check:
+		stats = CF(.Stats_Import, done, total)
+	case .Collection_Export, .Db_Grades, .Db_Played, .Mirror_Search, .Import_Save:
 	}
 	own_job := running || app.job_tab == app.tab // the list belongs to the tab that ran the job
 	if total > 0 && own_job {
@@ -445,6 +457,9 @@ draw_ui :: proc(app: ^App) {
 		hint := hints[Tab(app.tab)]
 		if Tab(app.tab) == .Download && Download_Source(app.dl_source) == .Search {
 			hint = .List_Hint_Search
+		}
+		if Tab(app.tab) == .Download && Download_Source(app.dl_source) == .Collection {
+			hint = .List_Hint_Import
 		}
 		rl.GuiLabel({pad + 16, y + 10, 900, 22}, C(hint))
 	} else {
@@ -501,6 +516,12 @@ draw_ui :: proc(app: ^App) {
 	case:
 		ready := [Tab]Text{.Clean = .Status_Ready_Clean, .Download = .Status_Ready_Download, .Grades = .Status_Ready_Grades, .Database = .Status_Ready_Database, .Score_Farm = .Status_Ready_Farm}
 		status = C(ready[Tab(app.tab)])
+		if Tab(app.tab) == .Download {
+			#partial switch Download_Source(app.dl_source) {
+			case .Search:     status = C(.Status_Ready_Search)
+			case .Collection: status = C(.Status_Ready_Import)
+			}
+		}
 	}
 	rl.GuiStatusBar({0, f32(WINDOW_H) - 30, f32(WINDOW_W), 30}, status)
 
@@ -525,6 +546,10 @@ draw_ui :: proc(app: ^App) {
 	settle(app, before)
 	if app.confirm_dl {
 		draw_dl_confirm(app)
+	}
+	settle(app, before)
+	if app.imp.confirm {
+		draw_import_confirm(app)
 	}
 	settle(app, before)
 	if app.confirm_rebuild {
@@ -569,13 +594,13 @@ draw_ui :: proc(app: ^App) {
 
 @(private = "file")
 Open_Dialogs :: struct {
-	settings, backups, extras, setup, confirm_clean, confirm_played, confirm_dl, confirm_rebuild, scores: bool,
+	settings, backups, extras, setup, confirm_clean, confirm_played, confirm_dl, confirm_import, confirm_rebuild, scores: bool,
 	info:                                                    Info_Box,
 }
 
 @(private = "file")
 dialogs_open :: proc(app: ^App) -> Open_Dialogs {
-	return {app.settings_open, app.backups.open, app.extras.open, app.setup.open, app.confirm_clean, app.confirm_played, app.confirm_dl, app.confirm_rebuild, app.scores.open, app.info_box}
+	return {app.settings_open, app.backups.open, app.extras.open, app.setup.open, app.confirm_clean, app.confirm_played, app.confirm_dl, app.imp.confirm, app.confirm_rebuild, app.scores.open, app.info_box}
 }
 
 // Tabs drawn by hand: raygui's tab bar looks like a row of buttons. The active
@@ -1264,6 +1289,8 @@ handle_drop :: proc(app: ^App) {
 		if os.is_directory(path) {
 			set_songs(app, path)
 			set_message(app, "")
+		} else {
+			load_import(app, path) // a collection.db to import
 		}
 	}
 }

@@ -59,6 +59,9 @@ save_settings :: proc(app: ^App) {
 	flag(&b, "refill_sets", app.refill_sets)
 	flag(&b, "dl_stable", app.dl_stable)
 	fmt.sbprintfln(&b, "dl_source=%d", app.dl_source)
+	if app.imp.dir != "" {
+		fmt.sbprintfln(&b, "import_dir=%s", app.imp.dir)
+	}
 	fmt.sbprintfln(&b, "search=%s", cstring(&app.search_buf[0]))
 	for on, st in app.search_status {
 		flag(&b, fmt.tprintf("search_status_%v", st), on)
@@ -202,6 +205,9 @@ load_settings :: proc(app: ^App) {
 					}
 				}
 			}
+		case "import_dir":
+			delete(app.imp.dir)
+			app.imp.dir = strings.clone(value)
 		case "dl_source":
 			if v, ok := strconv.parse_int(value); ok && v >= 0 && v < len(Download_Source) {
 				app.dl_source = c.int(v)

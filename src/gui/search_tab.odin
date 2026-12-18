@@ -21,6 +21,7 @@ import web "../web"
 Download_Source :: enum c.int {
 	Grades,
 	Search,
+	Collection, // someone else's collection.db (import_tab.odin)
 }
 
 Map_Status :: enum {

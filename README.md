@@ -136,6 +136,19 @@ WIP, graveyard) and modes. **Search** fetches every page of results one at a tim
 and lists the sets that are not in Songs yet, with their size. **Download** first asks once with the number of
 sets, their total size, how many have a video and the free space on the drive.
 
+The third source, **Collection**, imports someone else's `collection.db` (for example from a site where players
+share their collections, like pp farm collections or one for a whole year). Choose the file with
+**Choose collection.db...** or drop it onto the window, then tick the collections you want.
+
+- **Check** compares their maps with your `osu!.db`. A collection names its maps only by the MD5 of the `.osu`
+  file, so for each map you don't have, the mirror is asked which set it belongs to. One answer covers all
+  difficulties of that set. The missing sets are listed with their size; maps the mirror doesn't know (old
+  versions, never uploaded) are counted. Nothing is changed.
+- **Download missing sets** works as above, with the same question first.
+- **Take over as osu! collection** writes the ticked collections into osu!'s `collection.db` under their own names,
+  with only the maps you have: in osu!, or downloaded and waiting in Songs as `.osz`. If a collection of the same
+  name exists, osutools asks before it overwrites it. osu! must be closed; a backup is made first.
+
 ### Grades
 ![Grades](docs/screenshot-grades.png)
 

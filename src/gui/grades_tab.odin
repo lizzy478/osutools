@@ -19,11 +19,15 @@ draw_download_controls :: proc(app: ^App, pad, top: f32, running: bool) -> f32 {
 	}
 	app.dl_source = clamp(app.dl_source, 0, c.int(len(Download_Source) - 1))
 	rl.GuiToggleGroup({pad, y, 230, 30}, C(.Dl_Sources), &app.dl_source)
-	tip(app, {pad, y, 462, 30}, .Tip_Dl_Sources)
+	tip(app, {pad, y, 694, 30}, .Tip_Dl_Sources)
 	y += 44
-	if Download_Source(app.dl_source) == .Search {
+	#partial switch Download_Source(app.dl_source) {
+	case .Search:
 		rl.GuiEnable()
 		return draw_search_controls(app, pad, y, running)
+	case .Collection:
+		rl.GuiEnable()
+		return draw_import_controls(app, pad, y, running)
 	}
 
 	rl.GuiGroupBox({pad, y, 940, 92}, C(.Group_Grades))
@@ -57,7 +61,7 @@ draw_download_controls :: proc(app: ^App, pad, top: f32, running: bool) -> f32 {
 	rl.GuiEnable()
 
 	sync.lock(&s.mutex)
-	missing := s.missing_kind != .Mirror_Search ? len(s.missing) : 0
+	missing := s.missing_kind == .Grades_Scan || s.missing_kind == .Grades_Select ? len(s.missing) : 0
 	sync.unlock(&s.mutex)
 	if running || missing == 0 {
 		rl.GuiDisable()

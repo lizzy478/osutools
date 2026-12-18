@@ -42,6 +42,9 @@ Test_Run :: struct {
 	rebuild_yes:  bool, // and answer it with yes (puts osu!.db aside!)
 	auto_farm:    bool, // score farming search at start
 	songs_later:  string, // set this Songs folder only after the start, as typed in the settings
+	imp_check:    bool, // collection import: check the loaded file at start (--import <file>)
+	imp_save:     bool, // then take its collections over (after the download, if any)
+	imp_yes:      bool, // and overwrite collections of the same name without the question
 }
 
 // --shot means test mode: settings are neither read nor written
@@ -422,6 +425,29 @@ parse_test_args :: proc(app: ^App) -> (t: Test_Run) {
 				}
 				i += 1
 			}
+		case "--import":
+			// test: load this collection.db into the download tab
+			if i + 1 < len(argv) {
+				load_import(app, argv[i + 1])
+				i += 1
+			}
+		case "--import-only":
+			// test: tick only the collection with this index (0 = first)
+			if i + 1 < len(argv) {
+				n, _ := strconv.parse_int(argv[i + 1])
+				for &on, j in app.imp.on {
+					on = j == n
+				}
+				i += 1
+			}
+		case "--import-check":
+			t.imp_check = true
+		case "--import-download":
+			t.auto_download = true
+		case "--import-save":
+			t.imp_save = true
+		case "--import-yes":
+			t.imp_yes = true
 		case "--dl-confirm":
 			t.search_confirm = true
 		case "--download-missing":
