@@ -520,7 +520,9 @@ run_score_list :: proc(job: ^Job) {
 	}
 	click_hint(s)
 	if kind != .No_FC {
-		finish(s, TF(.Only_Mods_Summary, len(maps), mods_text, not_local))
+		// the status line spells out the choice: "EZ/NF" for any, "EZ+NF" for all
+		said := less_mods_text(job.less_mods, kind == .All_Mods ? '+' : '/')
+		finish(s, TF(.Only_Mods_Summary, len(maps), said, not_local))
 	} else {
 		finish(s, TF(.No_FC_Summary, len(maps), not_local))
 	}
