@@ -138,7 +138,8 @@ main :: proc() {
 		rl.SetTraceLogLevel(.NONE) // no console in a release build: skip raylib's log output
 	}
 	rl.SetConfigFlags({.MSAA_4X_HINT, .VSYNC_HINT})
-	rl.InitWindow(WINDOW_W, WINDOW_H, "osutools")
+	// with the version, so players can tell which one they run (screenshots, reports)
+	rl.InitWindow(WINDOW_W, WINDOW_H, fmt.ctprintf("osu!Tools %s", version.VERSION))
 	rl.SetExitKey(.KEY_NULL) // Escape closes dialogs, not the program
 	defer rl.CloseWindow()
 	rl.SetTargetFPS(60)
@@ -990,8 +991,12 @@ draw_info_box :: proc(app: ^App) {
 		rl.GuiLabel({x + 24, ly, w - 48, 20}, fmt.ctprintf("%s", l))
 		ly += 20
 	}
-	if app.info_box == .About && rl.GuiButton({x + 24, y + h - 50, 260, 34}, C(.About_Mirror)) {
+	if app.info_box == .About && rl.GuiButton({x + 24, y + h - 50, 240, 34}, C(.About_Mirror)) {
 		rl.OpenURL("https://mirror.nekoha.moe/")
+	}
+	// the source code, releases and issues
+	if app.info_box == .About && rl.GuiButton({x + 276, y + h - 50, 200, 34}, C(.About_Repo)) {
+		rl.OpenURL(version.REPO)
 	}
 	if rl.GuiButton({x + w - 144, y + h - 50, 120, 34}, C(.Btn_Ok)) {
 		app.info_box = .None
