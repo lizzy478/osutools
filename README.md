@@ -138,7 +138,7 @@ sets, their total size, how many have a video and the free space on the drive.
 ### Grades
 ![Grades](docs/screenshot-grades.png)
 
-Enter your osu! name, pick modes (osu!, taiko, catch, mania, with or without converts) and press **Scan scores**.
+Your osu! name is set under **Settings** (filled in from `osu!.db` on the first start, the account osu!stable is logged in with). Pick modes (osu!, taiko, catch, mania, with or without converts) and press **Scan scores**.
 
 - The scan runs at about one request per second, as the osu! API asks. With thousands of plays this takes a
   few hours, but it can be cancelled at any time and **continues where it stopped**. Later runs only check new
@@ -238,7 +238,7 @@ its data folder, one file a day: each search, scan, check and download with its 
 1. Download the latest release and unpack it anywhere. Keep `osutools.exe` and `raylib.dll` together.
 2. Start `osutools.exe`. It finds your osu! installation by itself. Another Songs folder can be set under **Settings**, or dropped onto the window.
 3. **Clean:** tick what you want to remove, press **Preview**, check the list, then **Clean now**.
-4. **Grades:** enter your osu! name, pick modes, press **Scan scores**.
+4. **Grades:** check your osu! name under **Settings** (osutools fills it in from osu!), pick modes, press **Scan scores**.
 5. **Download beatmaps:** pick grades, press **Show missing**, then **Download missing sets**.
    Start osu! (or press F5 in song select) to import them.
 6. **Database:** press **Check osu!.db** to see what osu!'s map list and the Songs folder disagree on.

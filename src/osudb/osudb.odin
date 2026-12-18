@@ -68,6 +68,28 @@ Error :: enum {
 	Unknown_Format,
 }
 
+// The player name in osu!.db's header (the account osu!stable is logged in
+// with), read from its first bytes only. "" if there is none.
+player_name :: proc(path: string, allocator := context.allocator) -> (name: string, ok: bool) {
+	f, err := os.open(path)
+	if err != nil {
+		return "", false
+	}
+	defer os.close(f)
+	buf: [512]byte
+	n, _ := os.read(f, buf[:])
+	r := Reader{data = buf[:n]}
+	_ = read_i32(&r) // version
+	_ = read_i32(&r) // folder count
+	_ = read_u8(&r) // account unlocked
+	_ = read_i64(&r) // unlock date
+	s := read_string(&r)
+	if r.failed {
+		return "", false
+	}
+	return strings.clone(s, allocator), true
+}
+
 // Loads osu!.db. All strings point into `db.data`; free with `destroy`.
 load :: proc(path: string, allocator := context.allocator) -> (db: Database, err: Error) {
 	context.allocator = allocator

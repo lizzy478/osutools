@@ -10,6 +10,7 @@ import rl "vendor:raylib"
 import config "../config"
 import grades "../grades"
 import osuclean "../osuclean"
+import osudb "../osudb"
 import version "../version"
 
 WINDOW_W :: 980
@@ -224,6 +225,10 @@ main :: proc() {
 			if test.played_write && !played_confirmed && frame > 10 && !sync.atomic_load(&app.shared.running) {
 				played_confirmed = true
 				app.confirm_played = true // shows the question; --played-yes answers it
+				idle_frames = 0
+			}
+			if test.songs_later != "" && frame == 20 {
+				set_songs(app, test.songs_later)
 				idle_frames = 0
 			}
 			if test.rebuild && frame == 5 {
@@ -622,7 +627,7 @@ draw_tabs :: proc(app: ^App, r: rl.Rectangle, enabled: bool) {
 // Language, osu! API access and About: things set once, kept out of the tabs.
 draw_settings :: proc(app: ^App) {
 	rl.DrawRectangle(0, 0, WINDOW_W, WINDOW_H, rl.Fade(rl.BLACK, 0.45))
-	w, h: f32 = 680, 490
+	w, h: f32 = 680, 546
 	x, y := (f32(WINDOW_W) - w) / 2, (f32(WINDOW_H) - h) / 2
 	rl.GuiPanel({x, y, w, h}, C(.Settings_Title))
 	locked := rl.GuiIsLocked() // opened in this frame: see settle in draw
@@ -650,7 +655,19 @@ draw_settings :: proc(app: ^App) {
 	update_install(app)
 	rl.GuiLabel({x + 24, y + 104, w - 48, 20}, install_hint(app))
 
-	api_y := y + 204
+	// whose scores the grade scan asks for (see fill_user), not while a job runs
+	user_y := y + 200
+	rl.GuiLabel({x + 24, user_y, 300, 22}, C(.User))
+	rl.GuiLabel({x + 24, user_y + 22, w - 260, 20}, C(.User_Hint))
+	if running {
+		rl.GuiDisable()
+	}
+	if rl.GuiTextBox({x + w - 224, user_y + 2, 200, 34}, cstring(&app.user_buf[0]), c.int(len(app.user_buf)), app.user_edit) {
+		app.user_edit = !app.user_edit
+	}
+	rl.GuiEnable()
+
+	api_y := y + 260
 	rl.GuiLabel({x + 24, api_y, 300, 20}, C(.Settings_Api))
 	rl.GuiLabel({x + 24, api_y + 22, 300, 20}, C(have_credentials() ? .Settings_Api_Ok : .Settings_Api_Missing))
 	if running { // a scan uses the saved access right now
@@ -723,6 +740,7 @@ draw_settings :: proc(app: ^App) {
 	}
 	if !app.settings_open {
 		app.songs_edit = false
+		app.user_edit = false
 		save_settings(app)
 	}
 	if !locked {
@@ -898,8 +916,29 @@ update_install :: proc(app: ^App) {
 		if !app.test_mode || app.shot_lazer {
 			app.info_box = .Lazer
 		}
-	case .Stable, .Unknown, .Missing:
+	case .Stable:
+		fill_user(app)
+	case .Unknown, .Missing:
 	}
+}
+
+// An empty osu! name is taken from osu!.db's header: the account osu!stable
+// is logged in with. A name already set (also another player's) stays.
+fill_user :: proc(app: ^App) {
+	if strings.trim_space(string(cstring(&app.user_buf[0]))) != "" {
+		return
+	}
+	db_path, found := osudb.find_database(songs_path(app), context.temp_allocator)
+	if !found {
+		return
+	}
+	name, ok := osudb.player_name(db_path, context.temp_allocator)
+	name = strings.trim_space(name)
+	if !ok || name == "" {
+		return
+	}
+	n := copy(app.user_buf[:len(app.user_buf) - 1], name)
+	app.user_buf[n] = 0
 }
 
 Info_Box :: enum {

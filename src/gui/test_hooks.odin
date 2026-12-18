@@ -41,6 +41,7 @@ Test_Run :: struct {
 	rebuild:      bool, // open the "let osu! rebuild osu!.db" question
 	rebuild_yes:  bool, // and answer it with yes (puts osu!.db aside!)
 	auto_farm:    bool, // score farming search at start
+	songs_later:  string, // set this Songs folder only after the start, as typed in the settings
 }
 
 // --shot means test mode: settings are neither read nor written
@@ -291,6 +292,11 @@ parse_test_args :: proc(app: ^App) -> (t: Test_Run) {
 				case "taiko": app.farm_mode = 1
 				case "catch": app.farm_mode = 2
 				}
+			}
+		case "--songs-later":
+			if i + 1 < len(argv) {
+				t.songs_later = argv[i + 1]
+				i += 1
 			}
 		case "--farm-tab":
 			app.tab = c.int(Tab.Score_Farm)

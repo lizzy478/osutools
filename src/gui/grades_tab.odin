@@ -79,14 +79,6 @@ draw_grades_controls :: proc(app: ^App, pad, top: f32, running: bool) -> f32 {
 		rl.GuiDisable()
 	}
 
-	rl.GuiLabel({pad, y, 110, 32}, C(.User))
-	if rl.GuiTextBox({pad + 110, y, 260, 32}, cstring(&app.user_buf[0]), c.int(len(app.user_buf)), app.user_edit) {
-		app.user_edit = !app.user_edit
-	}
-	rl.GuiLabel({pad + 390, y, 280, 32}, C(.User_Hint))
-	check(app, pad + 680, y + 5, C(.Full_Scan), &app.full_scan, .Tip_Full_Scan)
-	y += 46
-
 	rl.GuiGroupBox({pad, y, 940, 64}, C(.Group_Score_Modes))
 	tip(app, {pad, y - 8, 940, 72}, .Tip_Scan_Modes)
 	rl.GuiCheckBox({pad + 16, y + 24, 22, 22}, "osu!", &app.grade_modes[.Standard])
@@ -94,6 +86,7 @@ draw_grades_controls :: proc(app: ^App, pad, top: f32, running: bool) -> f32 {
 	rl.GuiCheckBox({pad + 226, y + 24, 22, 22}, "Catch", &app.grade_modes[.Catch])
 	rl.GuiCheckBox({pad + 336, y + 24, 22, 22}, "Mania", &app.grade_modes[.Mania])
 	check(app, pad + 480, y + 24, C(.Converts), &app.converts, .Tip_Converts)
+	check(app, pad + 740, y + 24, C(.Full_Scan), &app.full_scan, .Tip_Full_Scan)
 	y += 80
 
 	if rl.GuiButton({pad, y, 200, 36}, C(.Btn_Scan)) {
