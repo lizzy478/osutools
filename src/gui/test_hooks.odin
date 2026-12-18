@@ -162,6 +162,8 @@ parse_test_args :: proc(app: ^App) -> (t: Test_Run) {
 			app.remove_outdated = true
 		case "--skip-graded":
 			app.star_skip_graded = true
+		case "--tab-clean":
+			app.tab = c.int(Tab.Clean)
 		case "--tab-download":
 			app.tab = c.int(Tab.Download)
 		case "--tab-grades":

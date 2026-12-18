@@ -637,16 +637,26 @@ run_import_save :: proc(job: ^Job) {
 @(private = "file")
 waiting_sets :: proc(songs: string) -> map[int]bool {
 	waiting := make(map[int]bool)
-	if entries, ok := osuclean.list_dir(songs, context.temp_allocator); ok {
-		for e in entries {
-			if !e.is_dir && strings.has_suffix(strings.to_lower(e.name, context.temp_allocator), ".osz") {
-				if id, id_ok := osuclean.set_id_from_folder(e.name[:len(e.name) - 4]); id_ok {
-					waiting[id] = true
-				}
-			}
+	for name in waiting_osz(songs) {
+		if id, ok := osuclean.set_id_from_folder(name[:len(name) - 4]); ok {
+			waiting[id] = true
 		}
 	}
 	return waiting
+}
+
+// The .osz files in Songs (temp allocated): osu! imports them on its next
+// start (or F5 in song select) and deletes them then.
+waiting_osz :: proc(songs: string) -> []string {
+	list := make([dynamic]string, context.temp_allocator)
+	if entries, ok := osuclean.list_dir(songs, context.temp_allocator); ok {
+		for e in entries {
+			if !e.is_dir && strings.has_suffix(strings.to_lower(e.name, context.temp_allocator), ".osz") {
+				append(&list, e.name)
+			}
+		}
+	}
+	return list[:]
 }
 
 // add_line for a caller that holds the mutex

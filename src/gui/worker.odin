@@ -122,6 +122,7 @@ Job :: struct {
 	statuses:        []string, // Mirror_Search: status filter (static strings, the slice is owned)
 	modes:           []string, // Mirror_Search: mode filter, empty = every mode
 	farm:            Farm_Options, // Score_Farm
+	osz_waiting:     int,        // Clean: downloaded sets waiting in Songs as .osz (not imported yet)
 	imp_md5s:        []string,   // Import_Check: the MD5s of the ticked collections, owned
 	imp_names:       []string,   // Import_Save: collection names, owned
 	imp_lists:       [][]string, // Import_Save: their MD5s, owned
@@ -173,6 +174,8 @@ start_job :: proc(job: Job) {
 	log_job(job)
 
 	job_ptr := new_clone(job)
+	// songs_path() hands out a string it frees on its next call: the job keeps its own
+	job_ptr.songs = strings.clone(job.songs)
 	t := thread.create(worker_proc)
 	t.data = job_ptr
 	t.init_context = context
@@ -205,6 +208,7 @@ worker_proc :: proc(t: ^thread.Thread) {
 			delete(job.broken)
 		}
 		delete(job.username)
+		delete(job.songs)
 		delete(job.root)
 		delete(job.set_ids)
 		delete(job.query)

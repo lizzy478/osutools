@@ -210,6 +210,8 @@ Text :: enum {
 	Confirm_Delete,
 	Confirm_Backgrounds,
 	Confirm_Unknown,
+	Confirm_Osz,
+	Osz_Waiting_Note,
 
 	// clean worker
 	Cannot_Read,
@@ -904,6 +906,8 @@ TEXTS := [Lang][Text]string {
 		.Confirm_Delete       = "deleted permanently",
 		.Confirm_Backgrounds  = "\nBackground images are deleted too.",
 		.Confirm_Unknown      = "\nWarning: no osu!stable installation found next to this folder.",
+		.Confirm_Osz          = "\nNote: %d downloaded set is not imported yet (.osz): start osu! first, or it is not cleaned.|\nNote: %d downloaded sets are not imported yet (.osz): start osu! first, or they are not cleaned.",
+		.Osz_Waiting_Note     = "Note: %d downloaded set is still waiting in Songs as .osz. The clean can't see it until osu! has imported it (start osu! or press F5 in song select), then clean again.|Note: %d downloaded sets are still waiting in Songs as .osz. The clean can't see them until osu! has imported them (start osu! or press F5 in song select), then clean again.",
 		.Cannot_Read          = "could not read %s",
 		.Db_Missing           = "osu!.db not found in the osu! folder, nothing was done",
 		.Db_Loading           = "loading osu!.db ...",
@@ -1586,6 +1590,8 @@ TEXTS := [Lang][Text]string {
 		.Confirm_Delete       = "endgültig gelöscht",
 		.Confirm_Backgrounds  = "\nHintergrundbilder werden ebenfalls gelöscht.",
 		.Confirm_Unknown      = "\nAchtung: keine osu!stable-Installation neben diesem Ordner gefunden.",
+		.Confirm_Osz          = "\nHinweis: %d geladenes Set ist noch nicht importiert (.osz): erst osu! starten, sonst wird es nicht aufgeräumt.|\nHinweis: %d geladene Sets sind noch nicht importiert (.osz): erst osu! starten, sonst werden sie nicht aufgeräumt.",
+		.Osz_Waiting_Note     = "Hinweis: %d geladenes Set liegt noch als .osz in Songs: nach dem Import in osu! (Start oder F5 in der Song-Auswahl) noch einmal aufräumen.|Hinweis: %d geladene Sets liegen noch als .osz in Songs: nach dem Import in osu! (Start oder F5 in der Song-Auswahl) noch einmal aufräumen.",
 		.Cannot_Read          = "konnte %s nicht lesen",
 		.Db_Missing           = "osu!.db im osu!-Ordner nicht gefunden, nichts geändert",
 		.Db_Loading           = "lade osu!.db ...",

@@ -36,6 +36,15 @@ Ask_Answer :: enum {
 // A clean is gathered first (what to delete, nothing touched), then carried
 // out. A preview keeps its plan; "Clean now" with the same settings and an
 // unchanged Songs folder reuses it instead of gathering again.
+// Downloaded sets osu! has not imported yet are no folders yet: the clean
+// can't see them, so their videos etc. turn up after the import.
+@(private = "file")
+osz_note :: proc(job: ^Job) {
+	if job.osz_waiting > 0 {
+		add_line(job.shared, TN(.Osz_Waiting_Note, job.osz_waiting, job.osz_waiting))
+	}
+}
+
 run_clean :: proc(job: ^Job) {
 	s := job.shared
 	key := clean_key(job)
@@ -84,6 +93,7 @@ run_clean :: proc(job: ^Job) {
 	add_line(s, bin_line(job, plan, bin))
 
 	if job.dry_run {
+		osz_note(job) // a clean says it at its end
 		sync.guard(&s.mutex)
 		set_text(&s.summary, TF(.Summary_Preview, "", plan.files, format_bytes(plan.bytes), plan.sets, plan.dirs, len(plan.broken), ""))
 		set_text(&s.current, "")
@@ -167,6 +177,7 @@ execute_clean :: proc(job: ^Job, plan: ^osuclean.Plan, bin: osuclean.Bin_Info) {
 	}
 	summary := TF(.Summary_Cleaned, prefix, res.files, format_bytes(res.recycled + res.deleted), res.sets, res.dirs,
 		format_bytes(res.recycled), format_bytes(res.deleted), extra)
+	osz_note(job)
 	add_line(s, summary)
 	sync.guard(&s.mutex)
 	set_text(&s.summary, summary)

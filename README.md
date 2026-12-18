@@ -58,6 +58,8 @@ leftover files, `Thumbs.db`, unused images and sounds.
   - **Clean now** after a preview carries out exactly that preview's list (no second scan), and skips
     anything that changed in between
   - cleaning is refused while **osu! is running** (it keeps the map list in memory and would write it back on exit)
+  - downloaded sets osu! has not imported yet (`.osz` in Songs) are not folders yet, so a clean can't see them:
+    the question and the result say so. Start osu! (or press F5 in song select), then clean again
   - **osu!lazer** folders are detected and never touched
 
 The window has five tabs: **Download beatmaps**, **Grades**, **Score farming**, **Clean Songs** and **Database**.

@@ -65,6 +65,7 @@ App :: struct {
 	search_modes:    [osuclean.Game_Mode]bool,
 	confirm_dl:      bool, // the "download the search's sets" question is open
 	imp:             Import_View, // download tab: a collection.db to import
+	osz_waiting:     int,  // .osz in Songs when the clean question opened (osu! has not imported them yet)
 	list_ranks:      [grades.Rank]bool, // grades tab: grades to list maps of
 	list_stable:     bool, // grades tab: list by the grade osu!stable shows too
 	less_mods:       [Less_Mod]bool, // grades tab: "passed only with these mods"
@@ -208,6 +209,7 @@ main :: proc() {
 				start_clean(app, true)
 			}
 			if test.try_clean && frame == 5 && validate(app) && osu_closed(app) {
+				app.osz_waiting = len(waiting_osz(songs_path(app)))
 				app.confirm_clean = true
 			}
 			if test.auto_scan && frame == 5 {
@@ -884,6 +886,7 @@ draw_clean_controls :: proc(app: ^App, pad, top: f32, running: bool) -> f32 {
 	tip(app, {pad, y, 200, 36}, .Tip_Preview)
 	if rl.GuiButton({pad + 210, y, 160, 36}, C(.Btn_Clean)) {
 		if validate(app) && osu_closed(app) {
+			app.osz_waiting = len(waiting_osz(songs_path(app)))
 			app.confirm_clean = true
 		}
 	}
@@ -1083,6 +1086,9 @@ draw_confirm :: proc(app: ^App) {
 	if app.install_kind == .Unknown {
 		bg_note = fmt.tprintf("%s%s", bg_note, T(.Confirm_Unknown))
 	}
+	if app.osz_waiting > 0 {
+		bg_note = fmt.tprintf("%s%s", bg_note, TN(.Confirm_Osz, app.osz_waiting, app.osz_waiting))
+	}
 	msg := CF(.Confirm_Text, cstring(&app.songs_buf[0]), where_to, bg_note)
 	active: c.int
 	res := rl.GuiMessageBox({WINDOW_W / 2 - 320, WINDOW_H / 2 - 160, 640, 320}, C(.Confirm_Title), msg, C(.Confirm_Buttons), &active)
@@ -1199,7 +1205,8 @@ start_clean :: proc(app: ^App, dry_run: bool) {
 	app.list_scroll, app.list_active = 0, -1
 	set_message(app, "")
 	user := strings.trim_space(string(cstring(&app.user_buf[0])))
-	start_job({kind = .Clean, shared = &app.shared, songs = songs_path(app), opts = opts, dry_run = dry_run, recycle = app.recycle, username = strings.clone(user), remove_unranked = app.remove_unranked, remove_duplicates = app.remove_duplicates, remove_outdated = app.remove_duplicates && app.remove_outdated})
+	waiting := len(waiting_osz(songs_path(app)))
+	start_job({kind = .Clean, shared = &app.shared, songs = songs_path(app), osz_waiting = waiting, opts = opts, dry_run = dry_run, recycle = app.recycle, username = strings.clone(user), remove_unranked = app.remove_unranked, remove_duplicates = app.remove_duplicates, remove_outdated = app.remove_duplicates && app.remove_outdated})
 }
 
 remove_grade_groups :: proc(app: ^App) -> (g: osuclean.Grade_Groups) {
