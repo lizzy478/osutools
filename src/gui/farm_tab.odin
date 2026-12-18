@@ -97,7 +97,19 @@ draw_farm_controls :: proc(app: ^App, pad, top: f32, running: bool) -> f32 {
 		mod_x += 70
 	}
 	tip(app, {pad + 16, y + 80, 440, 26}, .Tip_Farm_Mods)
-	check(app, pad + 480, y + 82, C(.Farm_Gain), &app.farm_gain, .Tip_Farm_Gain)
+	// Only maps without a grade leaves no score of the player on the rest:
+	// the gain is always the full score, so the switch shows off and does
+	// nothing. Its own setting stays for when that filter is off again.
+	if app.farm_unplayed {
+		off := false
+		rl.GuiDisable()
+		check(app, pad + 480, y + 82, C(.Farm_Gain), &off, .Tip_Farm_Gain_Off)
+		if !running {
+			rl.GuiEnable()
+		}
+	} else {
+		check(app, pad + 480, y + 82, C(.Farm_Gain), &app.farm_gain, .Tip_Farm_Gain)
+	}
 	check(app, pad + 480, y + 114, C(.Farm_Unplayed), &app.farm_unplayed, .Tip_Farm_Unplayed)
 	y += 160
 
@@ -154,7 +166,7 @@ start_farm :: proc(app: ^App) {
 			max_min   = app.farm_length,
 			min_score = app.farm_min,
 			ranked    = app.farm_ranked,
-			gain      = app.farm_gain,
+			gain      = app.farm_gain && !app.farm_unplayed,
 			unplayed  = app.farm_unplayed,
 			mods      = farm_mod_bits(app),
 		},
