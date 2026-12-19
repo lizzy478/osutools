@@ -255,6 +255,14 @@ its data folder, one file a day: each search, scan, check and download with its 
 (with the beatmap id where a line shows one map) and its result. Off by default; **Open logs** opens the folder,
 **Delete logs** moves them to the Recycle Bin (today's stays while logging is on).
 
+### Update check
+
+*Settings → Check for a new version at startup* (on by default): once a day at startup osutools asks GitHub for
+its latest release (`api.github.com/repos/lizzy478/osutools/releases/latest`). Only that request goes out, with
+nothing about you or your osu! files. When there is a newer version, the right end of the Songs folder line shows
+"osutools x.y.z is out"; a click opens the release page. Nothing is downloaded or installed by itself: unpack the
+new zip over your osutools folder, your settings stay. Without an internet connection nothing happens.
+
 ## Requirements
 
 - **Windows 10 or 11** (64-bit). Older versions are untested.

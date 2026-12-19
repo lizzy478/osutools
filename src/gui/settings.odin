@@ -87,6 +87,11 @@ save_settings :: proc(app: ^App) {
 	flag(&b, "farm_gain", app.farm_gain)
 	fmt.sbprintfln(&b, "farm_exclude=%d", app.farm_exclude)
 	flag(&b, "log_files", app.log_files)
+	flag(&b, "update_check", app.update_check)
+	if app.update_date != "" {
+		fmt.sbprintfln(&b, "update_date=%s", app.update_date)
+		fmt.sbprintfln(&b, "update_latest=%s", app.update_latest)
+	}
 	for on, m in app.farm_mods {
 		flag(&b, fmt.tprintf("farm_mod_%v", m), on)
 	}
@@ -182,6 +187,13 @@ load_settings :: proc(app: ^App) {
 				app.farm_exclude = Farm_Exclude(v)
 			}
 		case "log_files":         app.log_files = on
+		case "update_check":      app.update_check = on
+		case "update_date":
+			delete(app.update_date)
+			app.update_date = strings.clone(value)
+		case "update_latest":
+			delete(app.update_latest)
+			app.update_latest = strings.clone(value)
 		case "farm_mode":
 			if v, ok := strconv.parse_int(value); ok && v >= 0 && v < len(FARM_MODES) {
 				app.farm_mode = c.int(v)

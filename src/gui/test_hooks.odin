@@ -313,6 +313,16 @@ parse_test_args :: proc(app: ^App) -> (t: Test_Run) {
 				t.songs_later = argv[i + 1]
 				i += 1
 			}
+		case "--update-latest":
+			// test: pretend GitHub named this as the latest release, e.g. 0.41.0
+			if i + 1 < len(argv) {
+				delete(app.update_latest)
+				app.update_latest = strings.clone(argv[i + 1])
+				i += 1
+			}
+		case "--update-check":
+			// test: ask GitHub now, whatever the date
+			start_update_check(app, true)
 		case "--farm-tab":
 			app.tab = c.int(Tab.Score_Farm)
 		case "--log":

@@ -111,6 +111,9 @@ App :: struct {
 	farm_gain:       bool,
 	farm_exclude:    Farm_Exclude,
 	log_files:       bool, // Settings: write logs\osutools-<date>.log
+	update_check:    bool,   // Settings: ask GitHub for a newer release at startup (update.odin)
+	update_date:     string, // day of the last answer ("2026-12-19"): once a day
+	update_latest:   string, // latest release then ("0.41.0")
 	farm_mods:       [Farm_Mod]bool,
 }
 
@@ -158,6 +161,7 @@ main :: proc() {
 	}
 	app.list_active = -1
 	app.list_follow = true
+	app.update_check = true
 	ui_font_init(&app.font)
 	defer ui_font_destroy(&app.font)
 
@@ -186,6 +190,9 @@ main :: proc() {
 		test := parse_test_args(app)
 	}
 	log_enable(app.log_files)
+	if !app.test_mode {
+		start_update_check(app)
+	}
 	if !app.test_mode && !have_credentials() {
 		open_setup(app) // first start: ask for the osu! API credentials
 	}
@@ -371,6 +378,11 @@ draw_ui :: proc(app: ^App) {
 	if app.install_kind != .Stable { // a problem: make it stand out
 		rl.DrawRectangleRec({pad - 6, y - 2, 952, 26}, rl.Fade(rl.ORANGE, 0.18))
 	}
+	poll_update_check(app)
+	link, has_link := update_link_rect(app, line_r)
+	if has_link {
+		line_r.width = link.x - line_r.x - 8
+	}
 	rl.GuiLabel(line_r, line)
 	tip(app, line_r, .Tip_Songs_Line)
 	if !rl.GuiIsLocked() && rl.CheckCollisionPointRec(rl.GetMousePosition(), line_r) {
@@ -380,6 +392,9 @@ draw_ui :: proc(app: ^App) {
 		}
 	} else {
 		rl.SetMouseCursor(.DEFAULT)
+	}
+	if has_link {
+		draw_update_link(app, link)
 	}
 	y += 36
 
@@ -734,6 +749,11 @@ draw_settings :: proc(app: ^App) {
 	check(app, x + 24, log_y + 6, C(.Settings_Log), &app.log_files, .Tip_Settings_Log)
 	if app.log_files != old_log {
 		log_enable(app.log_files)
+		save_settings(app)
+	}
+	old_update := app.update_check
+	check(app, x + 24, log_y + 46, C(.Settings_Update_Check), &app.update_check, .Tip_Settings_Update_Check)
+	if app.update_check != old_update {
 		save_settings(app)
 	}
 	if !os.exists(logs_dir()) {
