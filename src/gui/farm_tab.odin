@@ -190,6 +190,23 @@ start_farm :: proc(app: ^App) {
 	})
 }
 
+// "1,234,567" in English, "1.234.567" in German
+grouped :: proc(n: i64) -> string {
+	digits := fmt.tprintf("%d", abs(n))
+	sep := get_lang() == .DE ? '.' : ','
+	b := strings.builder_make(context.temp_allocator)
+	if n < 0 {
+		strings.write_byte(&b, '-')
+	}
+	for ch, i in digits {
+		if i > 0 && (len(digits) - i) % 3 == 0 {
+			strings.write_rune(&b, sep)
+		}
+		strings.write_rune(&b, ch)
+	}
+	return strings.to_string(b)
+}
+
 // "12.35M" (decimal comma in German)
 farm_millions :: proc(n: i64) -> string {
 	return decimal(fmt.tprintf("%.2fM", f64(n) / 1e6))
@@ -230,6 +247,8 @@ run_farm :: proc(job: ^Job) {
 	// candidates from osu!.db: mode, status, stars, length
 	cands := make([dynamic]^osudb.Beatmap)
 	defer delete(cands)
+	all_maps := make([dynamic]^osudb.Beatmap) // the mode's maps that count for ranked score, no other filters: the total
+	defer delete(all_maps)
 	rated := false // osu! rates only the mode you play (converts included)
 	for &bm in db.beatmaps {
 		if bm.stars[o.mode] > 0 {
@@ -243,7 +262,11 @@ run_farm :: proc(job: ^Job) {
 		case:
 			continue
 		}
-		if o.ranked && bm.status != .Ranked && bm.status != .Approved && bm.status != .Loved {
+		counts := bm.status == .Ranked || bm.status == .Approved || bm.status == .Loved
+		if counts {
+			append(&all_maps, &bm)
+		}
+		if o.ranked && !counts {
 			continue
 		}
 		if o.max_stars < STARS_NO_LIMIT {
@@ -264,9 +287,14 @@ run_farm :: proc(job: ^Job) {
 	// read the .osu files the cache does not know yet
 	todo := make([dynamic]^osudb.Beatmap)
 	defer delete(todo)
-	for bm in cands {
-		if scorev1.cache_key(bm.md5, o.mode) not_in cache.entries {
-			append(&todo, bm)
+	queued := make(map[^osudb.Beatmap]bool)
+	defer delete(queued)
+	for list in ([2][]^osudb.Beatmap{cands[:], all_maps[:]}) {
+		for bm in list {
+			if bm not_in queued && scorev1.cache_key(bm.md5, o.mode) not_in cache.entries {
+				queued[bm] = true
+				append(&todo, bm)
+			}
 		}
 	}
 	free_all(context.temp_allocator)
@@ -368,6 +396,16 @@ run_farm :: proc(job: ^Job) {
 		}
 		append(&rows, row)
 	}
+	list_sum: i64 // what the list adds up to: the gains, or the full scores
+	for row in rows {
+		list_sum += row.gain
+	}
+	total: i64 // every map of the mode that counts for ranked score, no mods, no other filters, no grades
+	for bm in all_maps {
+		if e, ok := cache.entries[scorev1.cache_key(bm.md5, o.mode)]; ok && e.ok {
+			total += scorev1.total_with_mods(e.result, o.mode, 0)
+		}
+	}
 	free_all(context.temp_allocator)
 	if have_scores {
 		slice.sort_by(rows[:], proc(a, b: Farm_Row) -> bool {
@@ -421,6 +459,15 @@ run_farm :: proc(job: ^Job) {
 	if len(rows) > shown {
 		add_line(s, "")
 		add_line(s, TF(.Farm_Cut, len(rows) - shown))
+	}
+	if !cancelled {
+		add_line(s, "")
+		if len(rows) > 0 {
+			add_line(s, TF(have_scores ? .Farm_Sum_Gain : .Farm_Sum, grouped(list_sum), len(rows)))
+		}
+		with_conv := o.mode != .Standard && o.converts
+		add_line(s, TF(with_conv ? .Farm_Total_Conv : .Farm_Total, len(all_maps), modes[o.mode], grouped(total)))
+		add_line(s, T(.Farm_Total_Hint))
 	}
 	if unreadable > 0 {
 		add_line(s, TF(.Farm_Unreadable, unreadable))

@@ -222,6 +222,11 @@ osu!, catch and taiko (both optionally with osu!standard converts). Mania is lef
     or in the Grades scan (online scores): a list of new maps only. Sorting by gain is off here.
 
   SS and FC come from the Grades scan's scores, so they need a scan of your name.
+- Below the list, osutools adds up the list: the score a perfect play on every map found would bring (with
+  sorting by gain: what it would add over your best scores), counting all maps, also beyond the 2,000 shown.
+  A second line gives the score in all your maps of the mode (with converts if ticked) that count for ranked
+  score (ranked, approved, loved), without mods and whatever grades you have: compare it with the ranked
+  score in the rankings on the osu! website to see which place it would reach.
 - **Save as osu! collection** writes the list as "OT: farm catch" (or osu!, taiko), the same way as the Grades
   tab's collections. It takes every map found, also beyond the 2,000 shown in the list.
 
