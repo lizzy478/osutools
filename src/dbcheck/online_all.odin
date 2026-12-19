@@ -25,9 +25,6 @@ ONLINE_CACHE_VERSION :: 2
 // mirror requests between two saves of the cache
 @(private = "file")
 SAVE_EVERY :: 200
-// this many failed connections in a row: the network is gone, stop
-@(private = "file")
-OFFLINE_AFTER :: 5
 
 @(private = "file")
 Cached_Set :: struct {
@@ -179,7 +176,7 @@ check_all_online :: proc(songs, db_path, cache_path: string, recheck: bool, limi
 		append(&r.sets, set)
 		free_all(context.temp_allocator)
 
-		if set.state == .No_Connection {
+		if unreachable(&set) {
 			failed_in_row += 1
 			if failed_in_row >= OFFLINE_AFTER {
 				info.offline = true

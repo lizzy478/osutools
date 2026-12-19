@@ -282,10 +282,19 @@ run_redownload :: proc(job: ^Job) {
 	defer mirror.shutdown()
 	sync.atomic_store(&s.total, len(job.broken))
 
-	ok_count := 0
-	for folder in job.broken {
+	ok_count, unreachable_in_row := 0, 0
+	for folder, i in job.broken {
 		if sync.atomic_load(&s.cancel) {
 			break
+		}
+		if unreachable_in_row >= mirror.OFFLINE_AFTER {
+			offline := TF(.Mirror_Offline_Stop, i, len(job.broken))
+			add_line(s, "")
+			add_line(s, offline)
+			sync.guard(&s.mutex)
+			set_text(&s.summary, offline)
+			set_text(&s.current, "")
+			return
 		}
 		defer sync.atomic_add(&s.done, 1)
 		defer free_all(context.temp_allocator)
@@ -304,6 +313,7 @@ run_redownload :: proc(job: ^Job) {
 
 		dest := fmt.tprintf("%s\\%d.osz", job.songs, id)
 		err, status := mirror.download_set(id, dest, job.no_video, progress = download_progress, user = s)
+		unreachable_in_row = mirror.unreachable(err, status) ? unreachable_in_row + 1 : 0
 		if err != .None {
 			add_line(s, TF(.Line_Failed_Download, name, mirror_error(err, status)))
 			continue

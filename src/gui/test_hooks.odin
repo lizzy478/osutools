@@ -468,6 +468,17 @@ parse_test_args :: proc(app: ^App) -> (t: Test_Run) {
 			t.imp_yes = true
 		case "--dl-confirm":
 			t.search_confirm = true
+		case "--download-ids":
+			// test: download these set ids (comma list) as if "show missing" had listed them
+			if i + 1 < len(argv) {
+				for part in strings.split(argv[i + 1], ",", context.temp_allocator) {
+					if id, ok := strconv.parse_int(part); ok {
+						append(&app.shared.missing, id)
+					}
+				}
+				t.auto_download = true
+				i += 1
+			}
 		case "--download-missing":
 			t.auto_select = true
 			t.auto_download = true

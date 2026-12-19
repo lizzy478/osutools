@@ -310,7 +310,16 @@ run_db_online :: proc(job: ^Job) {
 		db_finish(s, T(.Summary_Cancelled))
 		return
 	}
+	stopped := ""
+	if r.offline {
+		stopped = TF(.Mirror_Offline_Stop, len(r.sets), len(cands))
+		add_line(s, stopped)
+		add_line(s, "")
+	}
 	summary := list_online(s, &r, false)
+	if stopped != "" {
+		summary = fmt.tprintf("%s %s", stopped, summary)
+	}
 	add_line(s, summary)
 	db_finish(s, summary)
 }

@@ -10,6 +10,7 @@ import "core:time"
 import config "../config"
 import dbcheck "../dbcheck"
 import grades "../grades"
+import mirror "../mirror"
 import osuclean "../osuclean"
 import osudb "../osudb"
 import unranked "../unranked"
@@ -369,6 +370,9 @@ gather_clean :: proc(job: ^Job, plan: ^osuclean.Plan) -> bool {
 				id := k.beatmap_id > 0 ? fmt.tprintf("%d / %d", k.set_id, k.beatmap_id) : fmt.tprintf("%d", k.set_id)
 				add_line(s, TF(.Unranked_Kept, id, why))
 			}
+			if doomed.offline {
+				add_line(s, TF(.Unranked_Offline, doomed.asked, doomed.sets))
+			}
 			job.opts.unranked = &doomed.doomed
 		}
 		if job.opts.stars.enabled {
@@ -429,7 +433,7 @@ gather_clean :: proc(job: ^Job, plan: ^osuclean.Plan) -> bool {
 			add_line(s, T(.Summary_Cancelled))
 			return false
 		}
-		removed, differ := 0, 0
+		removed, differ, unreachable_in_row, unjudged := 0, 0, 0, 0
 		for g in groups {
 			for f in g.remove {
 				r := osuclean.plan_duplicate(f, job.opts)
@@ -446,10 +450,13 @@ gather_clean :: proc(job: ^Job, plan: ^osuclean.Plan) -> bool {
 				add_line(s, TF(.Line_Dup_Removed, os.base(f), format_bytes(r.bytes_freed), os.base(g.keep)))
 			}
 			if len(g.differ) > 0 {
-				removed += judge_differing(job, g, &skip, &differ)
+				removed += judge_differing(job, g, &skip, &differ, &unreachable_in_row, &unjudged)
 			}
 		}
 		add_line(s, TF(.Dup_Info, len(groups), removed, differ))
+		if unjudged > 0 {
+			add_line(s, TF(.Dup_Offline, unjudged))
+		}
 	}
 
 	job.opts.remove_osu_copies = job.remove_duplicates
@@ -523,7 +530,9 @@ duplicate_progress :: proc(user: rawptr, done, total: int) {
 // with anything the online set lacks always stays. Returns the copies planned
 // for removal, counts the ones that stay in `differ`.
 @(private = "file")
-judge_differing :: proc(job: ^Job, g: osuclean.Duplicate_Group, skip: ^map[string]bool, differ: ^int) -> (removed: int) {
+// After OFFLINE_AFTER unreachable answers in a row the mirror is not asked
+// again: the remaining groups keep all copies and count in `unjudged`.
+judge_differing :: proc(job: ^Job, g: osuclean.Duplicate_Group, skip: ^map[string]bool, differ, unreachable_in_row, unjudged: ^int) -> (removed: int) {
 	s := job.shared
 	folders := make([dynamic]string, 0, len(g.differ) + 1, context.temp_allocator)
 	append(&folders, g.keep)
@@ -534,10 +543,19 @@ judge_differing :: proc(job: ^Job, g: osuclean.Duplicate_Group, skip: ^map[strin
 			add_line(s, TF(.Line_Dup_Differs, os.base(f), os.base(g.keep)))
 		}
 	}
+	if unreachable_in_row^ >= mirror.OFFLINE_AFTER {
+		keep_all(s, g, differ)
+		unjudged^ += 1
+		return
+	}
 	sync.lock(&s.mutex)
 	set_text(&s.current, TF(.Dup_Asking, g.set_id))
 	sync.unlock(&s.mutex)
 	verdicts, state := dbcheck.judge_copies(g.set_id, folders[:])
+	unreachable_in_row^ = state == .No_Connection ? unreachable_in_row^ + 1 : 0
+	if state == .No_Connection {
+		unjudged^ += 1
+	}
 	if state != .Ok {
 		keep_all(s, g, differ)
 		add_line(s, TF(.Line_Dup_No_Verdict, g.set_id, copies_state_text(state)))

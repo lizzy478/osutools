@@ -44,8 +44,14 @@ Result :: struct {
 	kept:       [dynamic]Kept,   // candidates the mirror did not confirm
 	candidates: int,             // pending difficulties in osu!.db
 	sets:       int,             // sets they belong to (one mirror request each)
+	asked:      int,             // sets asked before stopping (all of them unless cancelled / offline)
 	cancelled:  bool,
+	offline:    bool,            // stopped: the mirror was unreachable OFFLINE_AFTER times in a row
 }
+
+// this many unreachable answers in a row: stop instead of asking for every
+// remaining set (their difficulties all stay)
+OFFLINE_AFTER :: 5
 
 // Called before each mirror request.
 Progress_Proc :: #type proc(user: rawptr, done, total, set_id: int)
@@ -95,6 +101,7 @@ find :: proc(db: ^osudb.Database, cancel: ^bool = nil, progress: Progress_Proc =
 	r.sets = len(ids)
 
 	// one request per set, one at a time, as the mirror asks
+	failed_in_row := 0
 	for id, i in ids {
 		if cancel != nil && sync.atomic_load(cancel) {
 			r.cancelled = true
@@ -104,6 +111,12 @@ find :: proc(db: ^osudb.Database, cancel: ^bool = nil, progress: Progress_Proc =
 			progress(user, i, len(ids), id)
 		}
 		maps, why, status, ok := set_maps(id)
+		r.asked += 1
+		failed_in_row = !ok && why == .No_Connection ? failed_in_row + 1 : 0
+		if failed_in_row >= OFFLINE_AFTER {
+			r.offline = true
+			return
+		}
 		if !ok {
 			append(&r.kept, Kept{set_id = id, why = why, status = fmt.aprint(status)})
 			continue
@@ -134,7 +147,7 @@ find :: proc(db: ^osudb.Database, cancel: ^bool = nil, progress: Progress_Proc =
 @(private)
 set_maps :: proc(set_id: int) -> (maps: []Mirror_Map, why: Why_Kept, status: string, ok: bool) {
 	resp, req_ok := web.request(.Get, fmt.tprintf("%s/api/beatmapsets/%d", MIRROR, set_id), allocator = context.temp_allocator)
-	if !req_ok {
+	if !req_ok || resp.status >= 500 { // no connection, or the mirror itself failing
 		return nil, .No_Connection, "", false
 	}
 	if resp.status == 404 {

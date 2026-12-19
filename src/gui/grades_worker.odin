@@ -162,10 +162,17 @@ run_grades_download :: proc(job: ^Job) {
 		db, _ = osudb.load(db_path)
 	}
 
-	ok_count := 0
-	for id in job.set_ids {
+	ok_count, unreachable_in_row := 0, 0
+	for id, i in job.set_ids {
 		if sync.atomic_load(&s.cancel) {
 			break
+		}
+		if unreachable_in_row >= mirror.OFFLINE_AFTER {
+			offline := TF(.Mirror_Offline_Stop, i, len(job.set_ids))
+			add_line(s, "")
+			add_line(s, offline)
+			finish(s, offline)
+			return
 		}
 		defer sync.atomic_add(&s.done, 1)
 		defer free_all(context.temp_allocator)
@@ -186,6 +193,7 @@ run_grades_download :: proc(job: ^Job) {
 		sync.atomic_store(&s.dl_now, 0)
 		sync.atomic_store(&s.dl_total, 0)
 		err, code := mirror.download_set(id, target, job.no_video, progress = grades_download_progress, user = s)
+		unreachable_in_row = mirror.unreachable(err, code) ? unreachable_in_row + 1 : 0
 		if err != .None {
 			add_line(s, TF(.Line_Failed_Download, fmt.tprintf("%d", id), mirror_error(err, code)))
 			continue

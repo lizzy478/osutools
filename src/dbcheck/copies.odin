@@ -34,7 +34,7 @@ Copies_State :: enum {
 judge_copies :: proc(set_id: int, folders: []string) -> (verdicts: []Copy_Verdict, state: Copies_State) {
 	resp, ok := web.request(.Get, fmt.tprintf("%s/api/beatmapsets/%d", MIRROR, set_id), allocator = context.temp_allocator)
 	switch {
-	case !ok:
+	case !ok, resp.status >= 500: // no connection, or the mirror itself failing
 		return nil, .No_Connection
 	case resp.status == 404:
 		return nil, .Not_On_Mirror

@@ -51,6 +51,16 @@ Online_Report :: struct {
 	sets:      [dynamic]Online_Set,
 	counts:    [Online_State]int,
 	cancelled: bool,
+	offline:   bool, // stopped: the mirror was unreachable OFFLINE_AFTER times in a row
+}
+
+// this many unreachable answers in a row: the mirror (or the network) is
+// gone, stop instead of asking for every remaining set
+OFFLINE_AFTER :: 5
+
+// No connection, or a server error of the mirror or the proxy in front of it.
+unreachable :: proc(set: ^Online_Set) -> bool {
+	return set.state == .No_Connection || (set.state == .Http_Error && set.http >= 500)
 }
 
 // Called before each mirror request.
@@ -80,6 +90,7 @@ check_online :: proc(songs: string, candidates: []Candidate, cancel: ^bool = nil
 	r.sets.allocator = runtime.heap_allocator()
 	songs_dir, _ := strings.replace_all(songs, "/", "\\", a) // not temp: freed after every set
 
+	failed_in_row := 0
 	for c, i in candidates {
 		if cancel != nil && sync.atomic_load(cancel) {
 			r.cancelled = true
@@ -98,6 +109,11 @@ check_online :: proc(songs: string, candidates: []Candidate, cancel: ^bool = nil
 		r.counts[set.state] += 1
 		append(&r.sets, set)
 		free_all(context.temp_allocator)
+		failed_in_row = unreachable(&r.sets[len(r.sets) - 1]) ? failed_in_row + 1 : 0
+		if failed_in_row >= OFFLINE_AFTER {
+			r.offline = true
+			return
+		}
 	}
 	if progress != nil {
 		progress(user, len(candidates), len(candidates), 0)

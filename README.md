@@ -349,6 +349,12 @@ how much (only after you agreed) was deleted permanently.
 Windows' Recycle Bin has a maximum size per drive (often 5-10 % of it). Make it bigger (right-click the
 Recycle Bin, Properties) or clean in parts, with fewer options at a time.
 
+**What happens when the mirror is down?**
+Nothing is deleted or changed because of it: whatever the mirror can't answer for stays as it is. After five
+requests in a row without an answer (no connection, or the mirror failing with a server error) downloads,
+searches and checks stop and say so in the list ("No connection to the mirror … stopped after 12 of 500
+sets"), instead of trying every remaining set. Try again later.
+
 ## Command line tools (for developers)
 
 Not part of the release zip, but built from source alongside the window: the same features without a window.

@@ -24,6 +24,16 @@ Error :: enum {
 	Cancelled,
 }
 
+// After this many requests in a row that found the mirror unreachable, a
+// job stops instead of trying every remaining set.
+OFFLINE_AFTER :: 5
+
+// No connection, or the mirror (or the proxy in front of it) failing with a
+// server error: says nothing about the set, everything about the mirror.
+unreachable :: proc(err: Error, http_status: int) -> bool {
+	return err == .Network || (err == .Http && http_status >= 500)
+}
+
 // Called while downloading; return false to cancel. `total` is 0 if unknown.
 Progress_Proc :: #type proc(user: rawptr, done, total: i64) -> bool
 
