@@ -20,6 +20,7 @@ import scorev1 "../scorev1"
 
 FARM_LEN_NO_LIMIT :: 30  // minutes: the slider's end means "no limit"
 FARM_MIN_MAX :: 100      // million: the "at least" slider's range
+FARM_EXCLUDE_W :: 104   // width of one step of the "exclude" toggle
 FARM_MAX_LINES :: 2000   // longer lists are cut on screen; the collection takes all maps
 
 Farm_Mod :: enum {
@@ -27,6 +28,17 @@ Farm_Mod :: enum {
 	HR,
 	DT,
 	FL,
+}
+
+// What the list leaves out, each step more than the one before: maps where
+// the chosen mods can no longer beat the player's best score (SS), maps with
+// a full combo of the player with at least the chosen mods (FC), every map
+// with a grade of the player (Graded). Stored as farm_exclude= in the ini.
+Farm_Exclude :: enum c.int {
+	None,
+	SS,
+	FC,
+	Graded,
 }
 
 Farm_Options :: struct {
@@ -37,7 +49,7 @@ Farm_Options :: struct {
 	min_score: f32,  // million
 	ranked:    bool, // only ranked / approved / loved (what counts for ranked score)
 	gain:      bool, // sort by what beats the player's best classic score
-	unplayed:  bool, // only maps without a grade of the player in this mode
+	exclude:   Farm_Exclude,
 	mods:      u32,
 }
 
@@ -97,10 +109,10 @@ draw_farm_controls :: proc(app: ^App, pad, top: f32, running: bool) -> f32 {
 		mod_x += 70
 	}
 	tip(app, {pad + 16, y + 80, 440, 26}, .Tip_Farm_Mods)
-	// Only maps without a grade leaves no score of the player on the rest:
+	// Leaving out every graded map leaves no score of the player on the rest:
 	// the gain is always the full score, so the switch shows off and does
 	// nothing. Its own setting stays for when that filter is off again.
-	if app.farm_unplayed {
+	if app.farm_exclude == .Graded {
 		off := false
 		rl.GuiDisable()
 		check(app, pad + 480, y + 82, C(.Farm_Gain), &off, .Tip_Farm_Gain_Off)
@@ -110,7 +122,12 @@ draw_farm_controls :: proc(app: ^App, pad, top: f32, running: bool) -> f32 {
 	} else {
 		check(app, pad + 480, y + 82, C(.Farm_Gain), &app.farm_gain, .Tip_Farm_Gain)
 	}
-	check(app, pad + 480, y + 114, C(.Farm_Unplayed), &app.farm_unplayed, .Tip_Farm_Unplayed)
+	rl.GuiLabel({pad + 16, y + 114, 150, 22}, C(.Farm_Exclude))
+	app.farm_exclude = clamp(app.farm_exclude, .None, .Graded)
+	ex := c.int(app.farm_exclude)
+	rl.GuiToggleGroup({pad + 170, y + 111, FARM_EXCLUDE_W, 28}, C(.Farm_Exclude_Steps), &ex)
+	app.farm_exclude = Farm_Exclude(ex)
+	tip(app, {pad + 16, y + 111, 154 + 4 * FARM_EXCLUDE_W + 6, 28}, .Tip_Farm_Exclude)
 	y += 160
 
 	if rl.GuiButton({pad, y, 200, 36}, C(.Btn_Farm)) {
@@ -166,8 +183,8 @@ start_farm :: proc(app: ^App) {
 			max_min   = app.farm_length,
 			min_score = app.farm_min,
 			ranked    = app.farm_ranked,
-			gain      = app.farm_gain && !app.farm_unplayed,
-			unplayed  = app.farm_unplayed,
+			gain      = app.farm_gain && app.farm_exclude != .Graded,
+			exclude   = app.farm_exclude,
 			mods      = farm_mod_bits(app),
 		},
 	})
@@ -238,7 +255,7 @@ run_farm :: proc(job: ^Job) {
 		if o.max_min < FARM_LEN_NO_LIMIT && f32(bm.drain_time) > o.max_min * 60 {
 			continue
 		}
-		if o.unplayed && bm.grades[o.mode] != .None {
+		if o.exclude == .Graded && bm.grades[o.mode] != .None {
 			continue // a local grade in this mode (osu!.db)
 		}
 		append(&cands, &bm)
@@ -284,14 +301,17 @@ run_farm :: proc(job: ^Job) {
 		scorev1.save_cache(cache_file, &cache)
 	}
 
-	// the player's best classic score per map, and the maps with a grade
-	// online, from the Grades tab's scan
+	// the player's best classic score per map, the maps with a full combo
+	// with at least the chosen mods, and the maps with a grade online, from
+	// the Grades tab's scan
 	best := make(map[int]i64)
 	defer delete(best)
+	full_combo := make(map[int]bool)
+	defer delete(full_combo)
 	graded := make(map[int]bool)
 	defer delete(graded)
 	have_scores, have_scan := false, false
-	if (o.gain || o.unplayed) && job.username != "" {
+	if (o.gain || o.exclude != .None) && job.username != "" {
 		if gc, ok := grades.find_cache(data_dir, job.username); ok {
 			have_scan = true
 			have_scores = o.gain
@@ -307,17 +327,21 @@ run_farm :: proc(job: ^Job) {
 					if sc.classic > best[ch.beatmap_id] {
 						best[ch.beatmap_id] = sc.classic
 					}
+					if sc.classic > 0 && sc.fc && fc_counts(sc.mods, o.mods) {
+						full_combo[ch.beatmap_id] = true
+					}
 				}
 			}
 		}
 	}
+	excluded := 0 // left out by SS / FC (by the scan's scores)
 
 	farm_status(s, T(.Farm_Sorting))
 	rows := make([dynamic]Farm_Row)
 	defer delete(rows)
 	min_score := i64(f64(o.min_score) * 1e6)
 	for bm in cands {
-		if o.unplayed && bm.beatmap_id > 0 && bm.beatmap_id in graded {
+		if o.exclude == .Graded && bm.beatmap_id > 0 && bm.beatmap_id in graded {
 			continue
 		}
 		e, ok := cache.entries[scorev1.cache_key(bm.md5, o.mode)]
@@ -327,6 +351,13 @@ run_farm :: proc(job: ^Job) {
 		score := scorev1.total_with_mods(e.result, o.mode, o.mods)
 		if score < min_score {
 			continue
+		}
+		if (o.exclude == .SS || o.exclude == .FC) && bm.beatmap_id > 0 {
+			b, has := best[bm.beatmap_id]
+			if (has && b >= score) || (o.exclude == .FC && bm.beatmap_id in full_combo) {
+				excluded += 1
+				continue
+			}
 		}
 		row := Farm_Row{bm = bm, score = score, best = -1, gain = score, r = e.result}
 		if have_scores {
@@ -402,8 +433,13 @@ run_farm :: proc(job: ^Job) {
 	if o.gain && !have_scores {
 		add_line(s, T(.Farm_No_Scores))
 	}
-	if o.unplayed && !have_scan {
+	if o.exclude == .Graded && !have_scan {
 		add_line(s, T(.Farm_Unplayed_Local))
+	}
+	if (o.exclude == .SS || o.exclude == .FC) && !have_scan {
+		add_line(s, T(.Farm_Exclude_No_Scan))
+	} else if excluded > 0 {
+		add_line(s, TF(o.exclude == .SS ? .Farm_Excluded_SS : .Farm_Excluded_FC, excluded))
 	}
 	if o.mods != 0 {
 		add_line(s, T(.Farm_Mods_Note))
@@ -421,6 +457,30 @@ run_farm :: proc(job: ^Job) {
 		}
 		farm_finish(s, TF(.Farm_Summary, len(rows), farm_millions(top)))
 	}
+}
+
+// A full combo leaves only crumbs to gain when it was set with every chosen
+// mod (NC counts as DT) and without a mod that lowers the score.
+@(private = "file")
+fc_counts :: proc(score_mods: string, chosen: u32) -> bool {
+	has :: proc(list, mod: string) -> bool {
+		for m in strings.split(list, ",", context.temp_allocator) {
+			if m == mod {
+				return true
+			}
+		}
+		return false
+	}
+	for m in ([?]string{"EZ", "NF", "HT", "DC", "SO"}) {
+		if has(score_mods, m) {
+			return false
+		}
+	}
+	if chosen & scorev1.HD != 0 && !has(score_mods, "HD") {return false}
+	if chosen & scorev1.HR != 0 && !has(score_mods, "HR") {return false}
+	if chosen & scorev1.DT != 0 && !has(score_mods, "DT") && !has(score_mods, "NC") {return false}
+	if chosen & scorev1.FL != 0 && !has(score_mods, "FL") {return false}
+	return true
 }
 
 @(private = "file")

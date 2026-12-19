@@ -212,10 +212,18 @@ osu!, catch and taiko (both optionally with osu!standard converts). Mania is lef
   loved; loved maps give no pp and are marked in the list), and HD / HR / DT / FL for their score multiplier.
 - With a Grades scan of your name, the list is sorted by **gain**: what a perfect play would add to your best
   classic score on the map. Maps you have no score on count with their full score.
-- **Only maps without a grade of yours** leaves out every map you already have a grade on in that mode, in
-  `osu!.db` (local scores) or in the Grades scan (online scores): a list of new maps only.
-- **Save as osu! collection** writes the list (at most the 2,000 maps shown) as "OT: farm catch" (or osu!,
-  taiko), the same way as the Grades tab's collections.
+- **Exclude** narrows the list step by step:
+  - **none**: every map.
+  - **SS**: leaves out maps where a perfect play with the chosen mods can't beat your best score. A nomod SS
+    stays in when HD is ticked, since HD still raises the score.
+  - **FC**: also leaves out maps where you have a full combo with at least the chosen mods (and none of
+    EZ / NF / HT / SO), where the gain would only be crumbs.
+  - **any grade**: leaves out every map you already have a grade on in that mode, in `osu!.db` (local scores)
+    or in the Grades scan (online scores): a list of new maps only. Sorting by gain is off here.
+
+  SS and FC come from the Grades scan's scores, so they need a scan of your name.
+- **Save as osu! collection** writes the list as "OT: farm catch" (or osu!, taiko), the same way as the Grades
+  tab's collections. It takes every map found, also beyond the 2,000 shown in the list.
 
 ### Backups
 

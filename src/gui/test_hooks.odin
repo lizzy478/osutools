@@ -318,7 +318,7 @@ parse_test_args :: proc(app: ^App) -> (t: Test_Run) {
 		case "--log":
 			app.log_files = true
 		case "--farm-filter":
-			// test: "stars,minutes,million[,mods][,NEW][,CONV]", e.g. 5,5,10,HR (0 = no limit)
+			// test: "stars,minutes,million[,mods][,NEW|NOSS|NOFC][,CONV]", e.g. 5,5,10,HR (0 = no limit)
 			if i + 1 < len(argv) {
 				parts := strings.split(argv[i + 1], ",", context.temp_allocator)
 				if len(parts) >= 3 {
@@ -331,7 +331,13 @@ parse_test_args :: proc(app: ^App) -> (t: Test_Run) {
 				}
 				for p in parts[min(3, len(parts)):] {
 					if p == "NEW" {
-						app.farm_unplayed = true
+						app.farm_exclude = .Graded
+					}
+					if p == "NOSS" {
+						app.farm_exclude = .SS
+					}
+					if p == "NOFC" {
+						app.farm_exclude = .FC
 					}
 					if p == "CONV" {
 						app.farm_taiko_converts = true

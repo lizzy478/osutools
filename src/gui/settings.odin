@@ -85,7 +85,7 @@ save_settings :: proc(app: ^App) {
 	fmt.sbprintfln(&b, "farm_min=%.1f", app.farm_min)
 	flag(&b, "farm_ranked", app.farm_ranked)
 	flag(&b, "farm_gain", app.farm_gain)
-	flag(&b, "farm_unplayed", app.farm_unplayed)
+	fmt.sbprintfln(&b, "farm_exclude=%d", app.farm_exclude)
 	flag(&b, "log_files", app.log_files)
 	for on, m in app.farm_mods {
 		flag(&b, fmt.tprintf("farm_mod_%v", m), on)
@@ -173,7 +173,14 @@ load_settings :: proc(app: ^App) {
 		case "farm_ranked":       app.farm_ranked = on
 		case "farm_gain":         app.farm_gain = on
 		case "only_mods_all":     app.less_mods_all = on
-		case "farm_unplayed":     app.farm_unplayed = on
+		case "farm_unplayed": // up to 0.40.0: only maps without a grade
+			if on {
+				app.farm_exclude = .Graded
+			}
+		case "farm_exclude":
+			if v, ok := strconv.parse_int(value); ok && v >= 0 && v <= int(Farm_Exclude.Graded) {
+				app.farm_exclude = Farm_Exclude(v)
+			}
 		case "log_files":         app.log_files = on
 		case "farm_mode":
 			if v, ok := strconv.parse_int(value); ok && v >= 0 && v < len(FARM_MODES) {

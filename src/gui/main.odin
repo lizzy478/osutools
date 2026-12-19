@@ -109,7 +109,7 @@ App :: struct {
 	farm_min:        f32, // at least n million
 	farm_ranked:     bool,
 	farm_gain:       bool,
-	farm_unplayed:   bool,
+	farm_exclude:    Farm_Exclude,
 	log_files:       bool, // Settings: write logs\osutools-<date>.log
 	farm_mods:       [Farm_Mod]bool,
 }
