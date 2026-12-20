@@ -444,7 +444,7 @@ draw_ui :: proc(app: ^App) {
 	case .Score_Farm:
 		stats = CF(.Stats_Farm, done, total)
 	case .Import_Check:
-		stats = CF(.Stats_Import, done, total)
+		stats = CF(app.imp.is_backup ? .Stats_Import_Backup : .Stats_Import, done, total)
 	case .Collection_Export, .Db_Grades, .Db_Played, .Mirror_Search, .Import_Save:
 	}
 	own_job := running || app.job_tab == app.tab // the list belongs to the tab that ran the job

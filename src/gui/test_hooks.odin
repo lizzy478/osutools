@@ -257,6 +257,10 @@ parse_test_args :: proc(app: ^App) -> (t: Test_Run) {
 		case "--backup-now":
 			open_backups(app)
 			app.backups.auto_now = true
+		case "--backup-maps":
+			// test: press "Back up the map list"
+			open_backups(app)
+			app.backups.auto_maps = true
 		case "--restore":
 			// test: open the restore dialog for backup number N of the list (0 = newest)
 			open_backups(app)

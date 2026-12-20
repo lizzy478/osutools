@@ -138,9 +138,9 @@ WIP, graveyard) and modes. **Search** fetches every page of results one at a tim
 and lists the sets that are not in Songs yet, with their size. **Download** first asks once with the number of
 sets, their total size, how many have a video and the free space on the drive.
 
-The third source, **Collection**, imports someone else's `collection.db` (for example from a site where players
+The third source, **Collection**, imports someone else's collection file (a `collection.db` format file, often named after the collection; for example from a site where players
 share their collections, like pp farm collections or one for a whole year). Choose the file with
-**Choose collection.db...** or drop it onto the window, then tick the collections you want.
+**Choose collection...** or drop it onto the window, then tick the collections you want.
 
 - **Check** compares their maps with your `osu!.db`. A collection names its maps only by the MD5 of the `.osu`
   file, so for each map you don't have, the mirror is asked which set it belongs to. One answer covers all
@@ -150,6 +150,10 @@ share their collections, like pp farm collections or one for a whole year). Choo
 - **Take over as osu! collection** writes the ticked collections into osu!'s `collection.db` under their own names,
   with only the maps you have: in osu!, or downloaded and waiting in Songs as `.osz`. If a collection of the same
   name exists, osutools asks before it overwrites it. osu! must be closed; a backup is made first.
+
+A **map list** from *Backups* (see below) loads here too. Its sets are known by their id, so **Check** asks the
+mirror only about the sets that are not in your Songs folder, and the download brings their current version.
+There is nothing to take over.
 
 ### Grades
 ![Grades](docs/screenshot-grades.png)
@@ -233,15 +237,20 @@ osu!, catch and taiko (both optionally with osu!standard converts). Mania is lef
 ### Backups
 
 *Settings → Backups…* lists the copies in osutools' `backups` folder: the old `osu!.db` / `collection.db`
-saved before osutools replaces them, and full backups made there.
+saved before osutools replaces them, and the full backups and map lists made there.
 
 - **Make a full backup now** copies `osu!.db`, `collection.db`, `scores.db`, osu!'s `.cfg` files, the replays of
   your local scores (`Data\r`), osu!'s chat logs (`Chat`, written when *Log private messages* is on) and
   osutools' settings, grades scans and online check results into a new dated folder (not the score farming
   cache, which is rebuilt from the .osu files in about a minute). Best with osu!
   closed, since osu! writes its files while it runs.
-- **Delete selected**, or **keep the newest 3 of each kind**, moves backups to the Recycle Bin. Only files named
-  like osutools' backups are listed and touched.
+- **Back up the map list** saves every set in your Songs folder (set ids from `osu!.db` and the folder names) as
+  a small text file, `all maps <date> <time>.txt`. If the Songs folder is ever lost, load it in *Download
+  beatmaps → Collection* (or select it here and press **Restore selected…**), press **Check** and download the
+  missing sets. Maps without a set id (very old or never uploaded) are kept by their MD5; the mirror may not
+  know them. For a real backup, copy the file to another drive (**Open folder**).
+- **Delete selected**, or **keep the newest 3 of each kind**, moves backups to the Recycle Bin. Map lists are
+  never removed by the latter. Only files named like osutools' backups are listed and touched.
 - **Restore selected…** puts a backup back while osu! is closed. Of a full backup you tick the parts: `osu!.db`,
   `collection.db`, `scores.db`, osu!'s settings (`.cfg`), replays and chat logs. Each file is checked before it replaces the
   current one, and the current one is backed up first (so a restore can be undone the same way); files that are

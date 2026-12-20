@@ -16,15 +16,16 @@ import safefile "../safefile"
 
 // Backups in <data folder>\backups: the copies safefile makes before it
 // replaces osu!.db or collection.db ("osu! 2026-12-14 16-46-21.db"), and
-// full backups made here ("osu! files 2026-12-14 17-10-00\"). Deleting
-// moves them to the Recycle Bin.
+// full backups made here ("osu! files 2026-12-14 17-10-00\") and map
+// backups ("all maps 2026-12-20 09-15-00.txt", see map_backup.odin).
+// Deleting moves them to the Recycle Bin.
 
 FULL_BACKUP :: "osu! files"
 KEEP_NEWEST :: 3
 
 Backup_Entry :: struct {
 	name:   string, // file or folder name in backups
-	kind:   string, // what it is a copy of: "osu!.db", "collection.db", "osu! files"
+	kind:   string, // what it is a copy of: "osu!.db", "collection.db", "osu! files", "all maps.txt"
 	when_:  string, // "2026-12-14 16:46"
 	size:   i64,
 	is_dir: bool,
@@ -39,7 +40,7 @@ Backups_View :: struct {
 	focus:   c.int,
 	message: string,
 	restore: Restore_View, // the restore dialog on top of this one
-	auto_now, auto_prune: bool,
+	auto_now, auto_maps, auto_prune: bool,
 	restore_test: bool, // test hook: open the restore dialog for the selected entry // test hooks: press "back up now", then "keep newest"
 }
 
@@ -123,7 +124,11 @@ reload_backups :: proc(app: ^App) {
 		return a.name > b.name
 	})
 	for e in v.entries {
-		kind := e.kind == FULL_BACKUP ? T(.Bk_Full) : e.kind
+		kind := e.kind
+		switch e.kind {
+		case FULL_BACKUP:     kind = T(.Bk_Full)
+		case MAP_BACKUP_KIND: kind = T(.Bk_Maps)
+		}
 		append(&v.labels, strings.clone_to_cstring(fmt.tprintf("%s   ·   %s   ·   %s", e.when_, kind, format_bytes(e.size))))
 	}
 	if v.active >= c.int(len(v.entries)) {
@@ -237,12 +242,16 @@ recycle_backups :: proc(app: ^App, names: []string) -> bool {
 	return len(paths) == 0 || osuclean.recycle_paths(paths[:])
 }
 
-// The backups past the newest KEEP_NEWEST of each kind.
+// The backups past the newest KEEP_NEWEST of each kind. Map backups are
+// left out: an older one may hold sets the newer ones lack.
 @(private = "file")
 old_backups :: proc(app: ^App) -> (names: [dynamic]string, size: i64) {
 	names = make([dynamic]string, context.temp_allocator)
 	seen := make(map[string]int, context.temp_allocator)
 	for e in app.backups.entries { // newest first
+		if e.kind == MAP_BACKUP_KIND {
+			continue
+		}
 		seen[e.kind] += 1
 		if seen[e.kind] > KEEP_NEWEST {
 			append(&names, e.name)
@@ -259,7 +268,7 @@ draw_backups :: proc(app: ^App) {
 		rl.GuiLock() // the restore dialog on top takes the input
 	}
 	rl.DrawRectangle(0, 0, WINDOW_W, WINDOW_H, rl.Fade(rl.BLACK, 0.45))
-	w, h: f32 = 820, 600
+	w, h: f32 = 940, 600
 	x, y := (f32(WINDOW_W) - w) / 2, (f32(WINDOW_H) - h) / 2
 	rl.GuiPanel({x, y, w, h}, C(.Bk_Title))
 	dir := backups_dir()
@@ -290,17 +299,44 @@ draw_backups :: proc(app: ^App) {
 		reload_backups(app)
 	}
 	tip(app, {x + 24, by, 250, 34}, .Tip_Bk_Now)
+	maps := rl.GuiButton({x + 290, by, 200, 34}, C(.Bk_Maps_Now))
+	if v.auto_maps {
+		v.auto_maps = false
+		maps = true
+	}
+	if maps {
+		path, sets, md5s, ok := make_map_backup(app)
+		switch {
+		case !ok:
+			backups_set_message(app, T(.Bk_Maps_Failed))
+		case md5s > 0:
+			backups_set_message(app, fmt.tprintf("%s\n%s", TN(.Bk_Maps_Done, sets, sets, os.base(path)), TN(.Bk_Maps_No_Id, md5s, md5s)))
+		case:
+			backups_set_message(app, TN(.Bk_Maps_Done, sets, sets, os.base(path)))
+		}
+		reload_backups(app)
+	}
+	tip(app, {x + 290, by, 200, 34}, .Tip_Bk_Maps_Now)
 	has_sel := v.active >= 0 && v.active < c.int(len(v.entries))
 	if !has_sel {
 		rl.GuiDisable()
 	}
-	if rl.GuiButton({x + 290, by, 290, 34}, C(.Bk_Restore)) || (v.restore_test && has_sel) {
+	if rl.GuiButton({x + 506, by, 250, 34}, C(.Bk_Restore)) || (v.restore_test && has_sel) {
 		v.restore_test = false
-		open_restore(app, v.entries[v.active])
+		e := v.entries[v.active]
+		if e.kind == MAP_BACKUP_KIND {
+			// sets are downloaded, not files copied back: the collection import does that
+			path := fmt.tprintf("%s\\%s", dir, e.name)
+			v.open = false
+			app.back_to_settings = false // to the download tab, not back to the settings
+			load_import(app, path)
+		} else {
+			open_restore(app, e)
+		}
 	}
-	tip(app, {x + 290, by, 290, 34}, .Tip_Bk_Restore)
+	tip(app, {x + 506, by, 250, 34}, .Tip_Bk_Restore)
 	rl.GuiEnable()
-	if rl.GuiButton({x + w - 224, by, 200, 34}, C(.Data_Open)) {
+	if rl.GuiButton({x + w - 168, by, 144, 34}, C(.Data_Open)) {
 		os.make_directory_all(dir)
 		open_folder(dir)
 	}

@@ -123,7 +123,8 @@ Job :: struct {
 	modes:           []string, // Mirror_Search: mode filter, empty = every mode
 	farm:            Farm_Options, // Score_Farm
 	osz_waiting:     int,        // Clean: downloaded sets waiting in Songs as .osz (not imported yet)
-	imp_md5s:        []string,   // Import_Check: the MD5s of the ticked collections, owned
+	imp_md5s:        []string,   // Import_Check: the MD5s of the ticked collections (map backup: of maps without a set id), owned
+	imp_backup:      bool,       // Import_Check: a map backup, its sets in set_ids
 	imp_names:       []string,   // Import_Save: collection names, owned
 	imp_lists:       [][]string, // Import_Save: their MD5s, owned
 	root:            string, // Collection_Export: the osu! folder, owned by the job // Grades_*: sets that lack graded difficulties count as missing; the old folder is recycled after the download

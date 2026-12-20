@@ -4,6 +4,7 @@ import "base:runtime"
 import "core:c"
 import "core:fmt"
 import "core:os"
+import "core:slice"
 import "core:strings"
 import "core:sync"
 import win "core:sys/windows"
@@ -21,6 +22,8 @@ import web "../web"
 // are not in osu!.db, asks the mirror for their sets and lists the sets to
 // download. Taking a collection over writes only the maps that are there
 // (in osu!.db, or downloaded and waiting in Songs as .osz).
+// A map backup (map_backup.odin) loads here too: its sets are checked by id,
+// and there is nothing to take over.
 
 Import_View :: struct {
 	path:    string, // the collection.db shown
@@ -31,6 +34,8 @@ Import_View :: struct {
 	scroll:  f32,          // first row shown in the list of collections
 	confirm: bool,         // "overwrite collections of the same name?" is open
 	clash:   string,       // their names, for the question
+	is_backup: bool,       // the file is a map backup, not a collection.db
+	backup:  Map_Backup,
 }
 
 @(private = "file")
@@ -43,6 +48,18 @@ IMP_LIST_H :: 6 * IMP_ROW_H + 8
 // shows the download tab's collection view.
 load_import :: proc(app: ^App, path: string) {
 	name := os.base(path)
+	if b, ok := map_backup_load(path); ok {
+		if len(b.sets) == 0 && len(b.md5s) == 0 {
+			map_backup_destroy(&b)
+			set_message(app, TF(.Imp_Empty_Backup, name))
+			return
+		}
+		import_forget(app, path)
+		v := &app.imp
+		v.is_backup = true
+		v.backup = b
+		return
+	}
 	db: collectiondb.DB
 	if collectiondb.load(path, &db) != .None || !all_md5s(&db) {
 		collectiondb.destroy(&db)
@@ -54,21 +71,34 @@ load_import :: proc(app: ^App, path: string) {
 		set_message(app, TF(.Imp_Empty, name))
 		return
 	}
+	import_forget(app, path)
+	v := &app.imp
+	v.db = db
+	for _ in db.collections {
+		append(&v.on, true)
+	}
+}
+
+// Drops the file shown before and shows the download tab's collection view
+// for the new one (path).
+@(private = "file")
+import_forget :: proc(app: ^App, path: string) {
 	v := &app.imp
 	if v.loaded {
 		collectiondb.destroy(&v.db)
 	}
+	map_backup_destroy(&v.backup)
+	v.is_backup = false
 	delete(v.path)
 	v.path = strings.clone(path)
-	delete(v.dir)
-	v.dir = strings.clone(os.dir(path))
-	save_settings(app)
-	v.db = db
+	if !strings.equal_fold(os.dir(path), backups_dir()) {
+		// a map backup opened from the backups stays out of the file dialog's memory
+		delete(v.dir)
+		v.dir = strings.clone(os.dir(path))
+		save_settings(app)
+	}
 	v.loaded = true
 	clear(&v.on)
-	for _ in db.collections {
-		append(&v.on, true)
-	}
 	v.scroll = 0
 	app.tab = c.int(Tab.Download)
 	app.dl_source = c.int(Download_Source.Collection)
@@ -88,7 +118,6 @@ all_md5s :: proc(db: ^collectiondb.DB) -> bool {
 	return true
 }
 
-@(private = "file")
 is_md5 :: proc(s: string) -> bool {
 	if len(s) != 32 {
 		return false
@@ -145,15 +174,18 @@ draw_import_controls :: proc(app: ^App, pad, top: f32, running: bool) -> f32 {
 	}
 	tip(app, {pad, y, 220, 32}, .Tip_Imp_Choose)
 	maps := 0
-	if v.loaded {
+	switch {
+	case v.is_backup:
+		rl.GuiLabel({pad + 236, y, 704, 32}, CF(.Imp_File_Backup, os.base(v.path), len(v.backup.sets) + len(v.backup.md5s)))
+	case v.loaded:
 		for col in v.db.collections {
 			maps += len(col.md5s)
 		}
 		rl.GuiLabel({pad + 236, y, 500, 32}, CF(.Imp_File, os.base(v.path), len(v.db.collections), maps))
-	} else {
+	case:
 		rl.GuiLabel({pad + 236, y, 704, 32}, C(.Imp_No_File))
 	}
-	if !v.loaded {
+	if !v.loaded || v.is_backup {
 		rl.GuiDisable()
 	}
 	if rl.GuiButton({pad + 760, y, 86, 32}, C(.Imp_All)) {
@@ -174,7 +206,15 @@ draw_import_controls :: proc(app: ^App, pad, top: f32, running: bool) -> f32 {
 	// the collections in the file, each with a tick
 	area := rl.Rectangle{pad, y, 940, IMP_LIST_H}
 	rl.GuiPanel(area, nil)
-	if v.loaded {
+	if v.is_backup {
+		b := &v.backup
+		rl.GuiLabel({pad + 16, y + 10, 900, 22}, CF(.Imp_Backup_Date, b.date != "" ? b.date : "?"))
+		rl.GuiLabel({pad + 16, y + 10 + IMP_ROW_H, 900, 22}, CN(.Imp_Backup_Sets, len(b.sets), len(b.sets)))
+		if len(b.md5s) > 0 {
+			rl.GuiLabel({pad + 16, y + 10 + 2 * IMP_ROW_H, 900, 22}, CN(.Imp_Backup_Md5s, len(b.md5s), len(b.md5s)))
+		}
+		rl.GuiLabel({pad + 16, y + 10 + 4 * IMP_ROW_H, 900, 22}, C(.Imp_Backup_Hint))
+	} else if v.loaded {
 		rows := len(v.db.collections)
 		visible := int(IMP_LIST_H - 8) / IMP_ROW_H
 		if !rl.GuiIsLocked() && rl.CheckCollisionPointRec(rl.GetMousePosition(), area) {
@@ -194,13 +234,13 @@ draw_import_controls :: proc(app: ^App, pad, top: f32, running: bool) -> f32 {
 	} else {
 		rl.GuiLabel({pad + 16, y + 10, 900, 22}, C(.Imp_List_Empty))
 	}
-	tip(app, area, .Tip_Imp_List)
+	tip(app, area, v.is_backup ? .Tip_Imp_Backup : .Tip_Imp_List)
 	y += IMP_LIST_H + 12
 
 	check(app, pad, y, C(.No_Video), &app.grade_no_video, .Tip_No_Video)
 	y += 40
 
-	chosen := 0
+	chosen := v.is_backup ? 1 : 0
 	for on in v.on {
 		if on {chosen += 1}
 	}
@@ -233,7 +273,7 @@ draw_import_controls :: proc(app: ^App, pad, top: f32, running: bool) -> f32 {
 	}
 	rl.GuiEnable()
 
-	if running || !v.loaded || chosen == 0 {
+	if running || !v.loaded || chosen == 0 || v.is_backup {
 		rl.GuiDisable()
 	}
 	if rl.GuiButton({pad + 638, y, 302, 36}, C(.Btn_Imp_Save)) {
@@ -275,11 +315,23 @@ start_import_check :: proc(app: ^App) {
 		app.info_box = .Lazer
 		return
 	}
-	md5s := chosen_md5s(app)
-	if len(md5s) == 0 {
-		delete(md5s)
-		set_message(app, T(.Imp_Nothing_Chosen))
-		return
+	job := Job{kind = .Import_Check, shared = &app.shared}
+	if app.imp.is_backup {
+		b := &app.imp.backup
+		job.imp_backup = true
+		job.set_ids = slice.clone(b.sets[:])
+		md5s := make([]string, len(b.md5s))
+		for m, i in b.md5s {
+			md5s[i] = strings.clone(m)
+		}
+		job.imp_md5s = md5s
+	} else {
+		job.imp_md5s = chosen_md5s(app)
+		if len(job.imp_md5s) == 0 {
+			delete(job.imp_md5s)
+			set_message(app, T(.Imp_Nothing_Chosen))
+			return
+		}
 	}
 	save_settings(app)
 	app.job_kind = .Import_Check
@@ -287,7 +339,8 @@ start_import_check :: proc(app: ^App) {
 	app.noted_lines = 0
 	app.list_scroll, app.list_active = 0, -1
 	set_message(app, "")
-	start_job({kind = .Import_Check, shared = &app.shared, songs = songs_path(app), imp_md5s = md5s})
+	job.songs = songs_path(app)
+	start_job(job)
 }
 
 // lines of missing sets shown at most (all of them can still be downloaded)
@@ -295,6 +348,10 @@ start_import_check :: proc(app: ^App) {
 IMP_MAX_LINES :: 2000
 
 run_import_check :: proc(job: ^Job) {
+	if job.imp_backup {
+		run_backup_check(job)
+		return
+	}
 	s := job.shared
 	imp_status(s, T(.Db_Loading))
 	db: osudb.Database
@@ -664,4 +721,168 @@ waiting_osz :: proc(songs: string) -> []string {
 s_add_line :: proc(s: ^Shared, text: string) {
 	log_line(text)
 	append(&s.lines, strings.clone_to_cstring(text, runtime.heap_allocator()))
+}
+
+// Import_Check of a map backup: the sets are known by id, so only the ones
+// not in Songs are asked about (size, video, still there). Maps without a
+// set id are looked up by MD5 first.
+@(private = "file")
+run_backup_check :: proc(job: ^Job) {
+	s := job.shared
+	imp_status(s, T(.Db_Loading))
+	db: osudb.Database
+	defer osudb.destroy(&db)
+	if db_path, found := osudb.find_database(job.songs, context.temp_allocator); found {
+		db, _ = osudb.load(db_path)
+	}
+	have := make(map[string]bool, len(db.beatmaps))
+	defer delete(have)
+	defer for k in have {
+		delete(k)
+	}
+	for bm in db.beatmaps {
+		if bm.md5 != "" {
+			have[strings.to_lower(bm.md5)] = true
+		}
+	}
+	local := grades.local_set_ids(job.songs, &db) // osu!.db, folders and waiting .osz
+	defer delete(local)
+	free_all(context.temp_allocator)
+
+	need_md5 := make([dynamic]string) // borrowed from job.imp_md5s
+	defer delete(need_md5)
+	for m in job.imp_md5s {
+		if !have[m] {
+			append(&need_md5, m)
+		}
+	}
+	ask := make([dynamic]int) // sets not in Songs
+	defer delete(ask)
+	queued := make(map[int]bool)
+	defer delete(queued)
+	for id in job.set_ids {
+		if !local[id] && !queued[id] {
+			queued[id] = true
+			append(&ask, id)
+		}
+	}
+	sync.atomic_store(&s.total, len(need_md5) + len(ask))
+
+	missing := make([dynamic]int)
+	defer delete(missing)
+	size: i64
+	video, shown, gone, unknown := 0, 0, 0, 0
+	failed := ""
+	defer delete(failed)
+	step := 0
+
+	web.init()
+	defer web.shutdown()
+	// maps without a set id: which set are they in?
+	md5_done := 0
+	for m in need_md5 {
+		if failed != "" || sync.atomic_load(&s.cancel) {
+			break
+		}
+		defer free_all(context.temp_allocator)
+		sync.atomic_store(&s.done, step)
+		imp_status(s, TF(.Imp_Checking, md5_done + 1, len(need_md5)))
+		id, err, code := mirror.lookup_md5(m)
+		switch {
+		case err == .Not_Found:
+			unknown += 1
+		case err != .None:
+			failed = strings.clone(lookup_error(err, code)) // stops the loop
+		case !local[id] && !queued[id]:
+			queued[id] = true
+			append(&ask, id)
+			sync.atomic_add(&s.total, 1)
+		}
+		if failed == "" {
+			md5_done += 1
+			step += 1
+		}
+	}
+	// the sets not in Songs
+	asked := 0
+	for id in ask {
+		if failed != "" || sync.atomic_load(&s.cancel) {
+			break
+		}
+		defer free_all(context.temp_allocator)
+		sync.atomic_store(&s.done, step)
+		imp_status(s, TF(.Imp_Checking_Set, asked + 1, len(ask)))
+		info, err, code := mirror.get_set(id, allocator = context.temp_allocator)
+		if err == .Not_Found {
+			gone += 1
+			asked += 1
+			step += 1
+			continue
+		}
+		if err != .None {
+			failed = strings.clone(lookup_error(err, code))
+			break
+		}
+		asked += 1
+		step += 1
+		append(&missing, id)
+		size += info.size
+		if info.video {
+			video += 1
+		}
+		if shown < IMP_MAX_LINES {
+			shown += 1
+			add_line(s, TF(.Imp_Line_Set, id, info.artist, info.title, info.creator, format_bytes(info.size)))
+		}
+	}
+	sync.atomic_store(&s.done, step)
+
+	{
+		sync.guard(&s.mutex)
+		clear(&s.missing)
+		append(&s.missing, ..missing[:])
+	}
+	sync.atomic_store(&s.missing_bytes, size)
+	sync.atomic_store(&s.missing_video, video)
+
+	if shown < len(missing) {
+		add_line(s, TN(.Imp_Lines_Cut, len(missing) - shown, len(missing) - shown))
+	}
+	add_line(s, "")
+	add_line(s, TF(.Imp_Sum_Backup, len(job.set_ids) + len(job.imp_md5s)))
+	there := len(job.imp_md5s) - len(need_md5)
+	for id in job.set_ids {
+		if local[id] {
+			there += 1
+		}
+	}
+	add_line(s, TF(.Imp_Sum_Local, there))
+	add_line(s, TF(.Imp_Sum_Missing, len(missing), format_bytes(size)))
+	if gone > 0 {
+		add_line(s, TF(.Imp_Sum_Gone, gone))
+	}
+	if unknown > 0 {
+		add_line(s, TF(.Imp_Sum_Unknown, unknown))
+	}
+	if left := len(need_md5) - md5_done + len(ask) - asked; left > 0 {
+		add_line(s, TF(.Imp_Sum_Unchecked, left))
+	}
+
+	summary: string
+	switch {
+	case failed != "":
+		summary = TF(.Imp_Failed, failed)
+	case sync.atomic_load(&s.cancel):
+		summary = T(.Summary_Cancelled)
+	case len(missing) == 0:
+		summary = T(.Imp_Done_None_Backup)
+	case:
+		summary = TN(.Imp_Done_Backup, len(missing), len(missing), format_bytes(size))
+	}
+	if failed != "" {
+		add_line(s, summary)
+	}
+	sync.guard(&s.mutex)
+	set_text(&s.summary, summary)
+	set_text(&s.current, "")
 }
