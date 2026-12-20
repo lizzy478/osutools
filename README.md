@@ -91,7 +91,10 @@ gets the current version then.
 **Check all sets online** does the same for every set in `osu!.db`, one request at a time (about an hour for
 30,000 sets). It can be cancelled any time: the answers are kept in `online_check.json` in the data folder, the
 next run goes on where it stopped and later only asks about new or changed sets ("Ask about already checked sets
-again" starts over). Many old ranked maps differ from the online version only by the `BeatmapID` / `BeatmapSetID`
+again" starts over). Answers that may have changed out there are asked again on every run: sets whose mirror copy
+was too old (the mirror may have caught up), ranked, approved, loved and qualified sets the mirror has seen
+updated online since their answer (one search by update date, a few requests), and unranked sets once their
+answer is older than a week. Many old ranked maps differ from the online version only by the `BeatmapID` / `BeatmapSetID`
 lines osu! added to them later; these are counted separately and not offered for replacing, since they play the
 same and the mirror's copies don't have the new lines either.
 

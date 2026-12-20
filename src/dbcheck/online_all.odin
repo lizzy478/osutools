@@ -4,6 +4,7 @@ import "base:runtime"
 import "core:crypto/legacy/md5"
 import "core:encoding/hex"
 import "core:encoding/json"
+import "core:fmt"
 import vmem "core:mem/virtual"
 import "core:os"
 import "core:reflect"
@@ -13,11 +14,15 @@ import "core:sync"
 import "core:time"
 
 import osudb "../osudb"
+import web "../web"
 
 // The full online check asks the mirror about every set osu!.db knows, which
 // takes about an hour for 35k sets. What it learns is kept in a cache in the
 // data folder, so a cancelled or crashed check goes on where it stopped and a
-// later run only asks about sets that are new or changed.
+// later run only asks about sets that are new or changed here, and those
+// whose answer may have changed out there: sets the mirror's copy was too
+// old for, sets updated online since they were asked (a search by update
+// date), and unranked sets whose answer is older than a week.
 
 ONLINE_CACHE_FILE :: "online_check.json"
 @(private = "file")
@@ -25,6 +30,12 @@ ONLINE_CACHE_VERSION :: 2
 // mirror requests between two saves of the cache
 @(private = "file")
 SAVE_EVERY :: 200
+// unranked sets may change any day: their answers are asked again after this
+@(private = "file")
+UNRANKED_DAYS :: 7
+// pages of the search for sets updated online, at most (100 sets each)
+@(private = "file")
+CHANGED_PAGES :: 50
 
 @(private = "file")
 Cached_Set :: struct {
@@ -54,6 +65,10 @@ Full_Info :: struct {
 	limited:     bool, // stopped after `limit` requests (testing)
 	save_failed: bool, // the cache could not be written
 	oldest:      i64,  // unix seconds of the oldest answer from the cache (0 = none)
+	again_mirror_old: int, // asked again: the mirror's copy was too old last time
+	again_updated:    int, // asked again: updated online since the last answer
+	again_unranked:   int, // asked again: unranked, answer older than UNRANKED_DAYS
+	search_failed:    bool, // the search for sets updated online got no answer
 }
 
 // Asks the mirror about every submitted set in osu!.db, one at a time, and
@@ -85,8 +100,9 @@ check_all_online :: proc(songs, db_path, cache_path: string, recheck: bool, limi
 
 	// --- the sets, with their folders and checksums ---
 	Group :: struct {
-		folders: [dynamic]string,
-		md5s:    [dynamic]string,
+		folders:  [dynamic]string,
+		md5s:     [dynamic]string,
+		unranked: bool, // pending, WIP or graveyard in osu!.db
 	}
 	groups := make(map[int]^Group, 1 << 15)
 	for bm in db.beatmaps {
@@ -102,6 +118,9 @@ check_all_online :: proc(songs, db_path, cache_path: string, recheck: bool, limi
 			append(&g.folders, bm.folder)
 		}
 		append(&g.md5s, strings.to_lower(bm.md5))
+		if bm.status == .Pending {
+			g.unranked = true
+		}
 	}
 	ids := make([dynamic]int, 0, len(groups))
 	for id in groups {
@@ -120,6 +139,26 @@ check_all_online :: proc(songs, db_path, cache_path: string, recheck: bool, limi
 			}
 		}
 	}
+
+	// sets updated online since the oldest answer the cache would give
+	updated: map[int]i64
+	if !recheck {
+		since: i64
+		for id in ids {
+			if e, ok := cached[id]; ok && (since == 0 || e.checked < since) {
+				since = e.checked
+			}
+		}
+		if since > 0 {
+			if progress != nil {
+				progress(user, 0, len(ids), -1)
+			}
+			found: bool
+			updated, found = updated_since(since, cancel)
+			info.search_failed = !found && !(cancel != nil && sync.atomic_load(cancel))
+		}
+	}
+	now := time.to_unix_seconds(time.now())
 
 	last_save := time.now()
 	unsaved := 0
@@ -146,7 +185,22 @@ check_all_online :: proc(songs, db_path, cache_path: string, recheck: bool, limi
 		set.unknown.allocator = runtime.heap_allocator()
 
 		if e, ok := cached[id]; ok && !recheck && e.sig == sig {
-			if state, sok := reflect.enum_from_name(Online_State, e.state); sok && keep(state) {
+			state, sok := reflect.enum_from_name(Online_State, e.state)
+			again := false
+			switch {
+			case !sok:
+			case state == .Mirror_Old:
+				// the mirror may have fetched the new version meanwhile
+				info.again_mirror_old += 1
+				again = true
+			case updated[id] > e.checked:
+				info.again_updated += 1
+				again = true
+			case g.unranked && now - e.checked > UNRANKED_DAYS * 24 * 3600:
+				info.again_unranked += 1
+				again = true
+			}
+			if sok && !again && keep(state) {
 				if progress != nil && i % 100 == 0 {
 					progress(user, i, len(ids), 0)
 				}
@@ -222,6 +276,49 @@ check_all_online :: proc(songs, db_path, cache_path: string, recheck: bool, limi
 		}
 		return true
 	}
+}
+
+// The ranked, approved, loved and qualified sets the mirror has seen updated
+// online since `since` (unix seconds): set id -> last update. Pending, WIP
+// and graveyard sets are left out: hundreds of them change every day, a
+// local one is asked again after UNRANKED_DAYS instead. The mirror filters
+// by day only, so the search starts a day early and the exact times are
+// compared by the caller.
+@(private = "file")
+updated_since :: proc(since: i64, cancel: ^bool) -> (updated: map[int]i64, ok: bool) {
+	updated = make(map[int]i64)
+	y, m, d := time.date(time.unix(since - 24 * 3600, 0))
+	Page :: struct {
+		beatmapsets: []struct {
+			id:           int,
+			last_updated: string,
+		},
+	}
+	for page in 1 ..= CHANGED_PAGES {
+		if cancel != nil && sync.atomic_load(cancel) {
+			return
+		}
+		url := fmt.tprintf("%s/api/beatmapsets/search?q=updated%%3E%%3D%04d-%02d-%02d&sort=updated&order=asc&status=ranked%%2Capproved%%2Cloved%%2Cqualified&page=%d", MIRROR, y, int(m), d, page)
+		resp, rok := web.request(.Get, url, allocator = context.temp_allocator)
+		if !rok || resp.status != 200 {
+			return
+		}
+		p: Page
+		if json.unmarshal(resp.body, &p, allocator = context.temp_allocator) != nil {
+			return
+		}
+		for s in p.beatmapsets {
+			if t, n := time.iso8601_to_time_utc(s.last_updated); n > 0 {
+				updated[s.id] = time.to_unix_seconds(t)
+			}
+		}
+		short := len(p.beatmapsets) < 100
+		free_all(context.temp_allocator)
+		if short {
+			break
+		}
+	}
+	return updated, true
 }
 
 // MD5 over the set's folders and checksums (both sorted): changes when a

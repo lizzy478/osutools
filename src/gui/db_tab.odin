@@ -351,6 +351,12 @@ run_db_online_all :: proc(job: ^Job) {
 
 	checked := len(r.sets)
 	add_line(s, TF(.Db_A_Info, info.sets, info.asked, info.from_cache, info.oldest > 0 ? unix_date(info.oldest) : "-"))
+	if again := info.again_mirror_old + info.again_updated + info.again_unranked; again > 0 {
+		add_line(s, TF(.Db_A_Again, again, info.again_updated, info.again_mirror_old, info.again_unranked))
+	}
+	if info.search_failed {
+		add_line(s, T(.Db_A_Search_Failed))
+	}
 	stopped: string
 	switch {
 	case r.cancelled:
@@ -473,8 +479,11 @@ online_progress :: proc(user: rawptr, done, total, set_id: int) {
 	s := (^Shared)(user)
 	sync.atomic_store(&s.total, total)
 	sync.atomic_store(&s.done, done)
-	if set_id > 0 {
+	switch {
+	case set_id > 0:
 		db_status(s, TF(.Db_O_Asking, set_id, done + 1, total))
+	case set_id < 0:
+		db_status(s, T(.Db_A_Searching))
 	}
 }
 
