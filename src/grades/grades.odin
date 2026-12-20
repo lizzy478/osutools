@@ -143,6 +143,7 @@ Scan_Options :: struct {
 	filter:  Mode_Filter,
 	full:    bool, // check every played beatmap again, not only new and replayed ones
 	limit:   int,  // at most this many lookups (0 = all), for testing
+	again:   map[string]bool, // lookup_key()s to ask again even without new plays (see stale_empty)
 }
 
 api_mode_name :: proc(m: osuclean.Game_Mode) -> string {
@@ -309,7 +310,7 @@ scan :: proc(
 					// checked before play counts were stored: take today's count as the baseline
 					c.plays = p.plays
 				}
-				if p.plays <= c.plays {
+				if p.plays <= c.plays && !(lookup_key(p.beatmap_id, api_mode_name(m)) in opts.again) {
 					continue // not played since the last check
 				}
 			}

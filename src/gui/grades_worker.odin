@@ -77,7 +77,24 @@ run_grades :: proc(job: ^Job) {
 	// job runs rarely, so it isn't worth a deep free
 
 	if job.kind == .Grades_Scan {
-		err := grades.scan(&client, &cache, cache_file, {filter = filter, limit = job.limit, full = job.full_scan}, scan_progress, s)
+		// maps osu! shows a grade for whose stored answer was "no score": ask again
+		again: map[string]bool
+		defer {
+			for k in again {
+				delete(k)
+			}
+			delete(again)
+		}
+		if db_path, found := osudb.find_database(job.songs, context.temp_allocator); found && !job.full_scan {
+			if db, derr := osudb.load(db_path); derr == .None {
+				again = grades.stale_empty(&cache, &db, filter)
+				osudb.destroy(&db)
+			}
+			if len(again) > 0 {
+				add_line(s, TF(.G_Again_Ingame, len(again)))
+			}
+		}
+		err := grades.scan(&client, &cache, cache_file, {filter = filter, limit = job.limit, full = job.full_scan, again = again}, scan_progress, s)
 		if err == .None {
 			add_line(s, TF(.G_Scan_Checked, len(cache.played), sync.atomic_load(&s.total)))
 			if job.limit == 0 {

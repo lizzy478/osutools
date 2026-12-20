@@ -173,6 +173,8 @@ Your osu! name is set under **Settings** (filled in from `osu!.db` on the first 
 - The scan runs at about one request per second, as the osu! API asks. With thousands of plays this takes a
   few hours, but it can be cancelled at any time and **continues where it stopped**. Later runs only check new
   maps and maps you played again since (recognised by your play count), so they take seconds to minutes.
+  Maps osu! shows a grade for, where the scan found no online score last time, are asked again as well: the
+  score may not have been online yet, and the play count does not always rise.
   "Check all scores again" does a complete new scan, if ever needed.
 - The scan keeps every score you set on a map: grade, accuracy, standardised and classic score, mods, combo,
   full combo, misses, pp and date. Maps scanned by osutools before 0.19 are looked up once more by the next

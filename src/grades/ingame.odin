@@ -147,3 +147,35 @@ compare_ingame :: proc(cache: ^Cache, db: ^osudb.Database, filter: Mode_Filter, 
 	})
 	return
 }
+
+// Lookups whose stored answer was "no score" while osu! shows a grade for the
+// map in that mode: the score was not online yet when the scan asked (or the
+// play count the scan goes by did not rise). The next scan asks them again.
+// Keys as lookup_key(); maps the player never played online are left out.
+stale_empty :: proc(cache: ^Cache, db: ^osudb.Database, filter: Mode_Filter, allocator := context.allocator) -> (again: map[string]bool) {
+	again = make(map[string]bool, 16, allocator)
+	empty := make(map[string]bool, 1024, context.temp_allocator)
+	for c in cache.checked {
+		if c.detail && len(c.scores) == 0 {
+			empty[lookup_key(c.beatmap_id, c.mode)] = true
+		}
+	}
+	if len(empty) == 0 {
+		return
+	}
+	for &bm in db.beatmaps {
+		if bm.beatmap_id <= 0 {
+			continue
+		}
+		for m in filter.modes {
+			if _, ok := rank_of_grade(bm.grades[m]); !ok {
+				continue
+			}
+			k := lookup_key(bm.beatmap_id, api_mode_name(m))
+			if k in empty && !(k in again) {
+				again[strings.clone(k, allocator)] = true
+			}
+		}
+	}
+	return
+}
