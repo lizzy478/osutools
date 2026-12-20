@@ -149,14 +149,18 @@ draw_grades_controls :: proc(app: ^App, pad, top: f32, running: bool) -> f32 {
 	rl.GuiToggleGroup({pad + 230, y + 18, 56, 28}, C(.Less_Mods_Any_All), &all)
 	app.less_mods_all = all == 1
 	tip(app, {pad + 230, y + 18, 114, 28}, .Tip_Less_Mods_Any_All)
-	if rl.GuiButton({pad + 360, y + 16, 260, 32}, C(.Btn_Only_Mods)) {
+	if rl.GuiButton({pad + 360, y + 16, 250, 32}, C(.Btn_Only_Mods)) {
 		start_grades(app, .Grades_Only_Mods)
 	}
-	tip(app, {pad + 360, y + 16, 260, 32}, .Tip_Only_Mods)
-	if rl.GuiButton({pad + 640, y + 16, 284, 32}, C(.Btn_No_FC)) {
+	tip(app, {pad + 360, y + 16, 250, 32}, .Tip_Only_Mods)
+	if rl.GuiButton({pad + 622, y + 16, 146, 32}, C(.Btn_No_FC)) {
 		start_grades(app, .Grades_No_FC)
 	}
-	tip(app, {pad + 640, y + 16, 284, 32}, .Tip_No_FC)
+	tip(app, {pad + 622, y + 16, 146, 32}, .Tip_No_FC)
+	if rl.GuiButton({pad + 778, y + 16, 146, 32}, C(.Btn_FC_No_SS)) {
+		start_grades(app, .Grades_FC_No_SS)
+	}
+	tip(app, {pad + 778, y + 16, 146, 32}, .Tip_FC_No_SS)
 	rl.GuiEnable()
 	y += 72
 

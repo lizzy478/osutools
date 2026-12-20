@@ -930,6 +930,7 @@ Score_Filter :: enum {
 	Only_Mods, // every score of the map uses one of the given mods
 	All_Mods,  // every score of the map uses all of the given mods
 	No_FC,     // no score of the map is a full combo
+	FC_No_SS,  // a score of the map is a full combo, none is an SS
 }
 
 Score_Map :: struct {
@@ -944,10 +945,12 @@ Score_Map :: struct {
 	best:       Score_Info, // the score osu!stable shows (highest classic score)
 	max_combo:  int,        // best combo over all scores
 	min_misses: int,        // fewest misses over all scores
+	best_fc:    Score_Info, // full combo with the highest accuracy (FC_No_SS)
 }
 
 // Maps of the filter's modes whose scores all match `kind`: all set with one
-// of `mods` (EZ, HT, NF ...) or with all of them, or none a full combo. `unknown` counts looked-up
+// of `mods` (EZ, HT, NF ...) or with all of them, or none a full combo; or with
+// a full combo but no SS (sorted by accuracy, nearest to an SS first). `unknown` counts looked-up
 // maps whose scores are not stored yet (scanned before 0.19).
 find_by_scores :: proc(cache: ^Cache, kind: Score_Filter, mods: []string, filter: Mode_Filter, allocator := context.allocator) -> (maps: [dynamic]Score_Map, unknown: int) {
 	played := make(map[int]^Played, len(cache.played), context.temp_allocator)
@@ -1001,18 +1004,31 @@ find_by_scores :: proc(cache: ^Cache, kind: Score_Filter, mods: []string, filter
 		}
 		match := true
 		best := c.scores[0]
+		best_fc: Score_Info
+		has_fc, has_ss := false, false
 		max_combo, min_misses := 0, max(int)
 		for sc in c.scores {
 			switch kind {
 			case .Only_Mods: match &&= has_mod(sc, mods)
 			case .All_Mods:  match &&= has_all(sc, mods)
 			case .No_FC:     match &&= !sc.fc
+			case .FC_No_SS:
+				if rank, _ := parse_rank(sc.rank); rank == .X || rank == .XH {
+					has_ss = true
+				}
+				if sc.fc && (!has_fc || sc.accuracy > best_fc.accuracy) {
+					best_fc = sc
+					has_fc = true
+				}
 			}
 			if sc.classic > best.classic || (sc.classic == best.classic && sc.score > best.score) {
 				best = sc
 			}
 			max_combo = max(max_combo, sc.combo)
 			min_misses = min(min_misses, sc.misses)
+		}
+		if kind == .FC_No_SS {
+			match = has_fc && !has_ss
 		}
 		if !match {
 			continue
@@ -1029,7 +1045,17 @@ find_by_scores :: proc(cache: ^Cache, kind: Score_Filter, mods: []string, filter
 			best       = best,
 			max_combo  = max_combo,
 			min_misses = min_misses,
+			best_fc    = best_fc,
 		})
+	}
+	if kind == .FC_No_SS {
+		slice.sort_by(maps[:], proc(a, b: Score_Map) -> bool {
+			if a.best_fc.accuracy != b.best_fc.accuracy {
+				return a.best_fc.accuracy > b.best_fc.accuracy
+			}
+			return a.beatmap_id < b.beatmap_id
+		})
+		return
 	}
 	slice.sort_by(maps[:], proc(a, b: Score_Map) -> bool {
 		if x := strings.compare(strings.to_lower(a.artist, context.temp_allocator), strings.to_lower(b.artist, context.temp_allocator)); x != 0 {

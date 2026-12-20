@@ -24,6 +24,7 @@ Test_Run :: struct {
 	auto_list:    bool, // "list maps" at start
 	auto_only_mods: bool, // "passed only with these mods" at start
 	auto_no_fc:   bool, // "without a full combo" at start
+	auto_fc_ss:   bool, // "full combo, no SS" at start
 	auto_history: bool, // "counter check history" at start
 	auto_download: bool, // then download what it found
 	auto_search:  bool, // download tab: search the mirror at start (--dl-search <text>)
@@ -393,6 +394,9 @@ parse_test_args :: proc(app: ^App) -> (t: Test_Run) {
 				}
 				i += 1
 			}
+		case "--fc-no-ss":
+			app.tab = c.int(Tab.Grades)
+			t.auto_fc_ss = true
 		case "--no-fc":
 			app.tab = c.int(Tab.Grades)
 			t.auto_no_fc = true

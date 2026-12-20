@@ -488,7 +488,10 @@ run_score_list :: proc(job: ^Job) {
 	kind := grades.Score_Filter.No_FC
 	if job.kind == .Grades_Only_Mods {
 		kind = job.less_mods_all ? .All_Mods : .Only_Mods
+	} else if job.kind == .Grades_FC_No_SS {
+		kind = .FC_No_SS
 	}
+	by_mods := kind == .Only_Mods || kind == .All_Mods
 	mods := make([dynamic]string, context.temp_allocator)
 	for m in Less_Mod {
 		if m in job.less_mods {
@@ -500,7 +503,12 @@ run_score_list :: proc(job: ^Job) {
 	maps, unknown := grades.find_by_scores(&cache, kind, mods[:], job.filter)
 	defer delete(maps)
 
-	name := kind != .No_FC ? fmt.aprintf("%swith %s", collectiondb.PREFIX, mods_text) : strings.clone(collectiondb.PREFIX + "no FC")
+	name: string
+	switch kind {
+	case .Only_Mods, .All_Mods: name = fmt.aprintf("%swith %s", collectiondb.PREFIX, mods_text)
+	case .No_FC:                name = strings.clone(collectiondb.PREFIX + "no FC")
+	case .FC_No_SS:             name = strings.clone(collectiondb.PREFIX + "FC no SS")
+	}
 	defer delete(name)
 	export_name(s, name)
 	not_local := 0
@@ -512,16 +520,22 @@ run_score_list :: proc(job: ^Job) {
 			info = fmt.tprintf("%s, %s", info, stars_text(f32(m.stars), 2))
 		}
 		extra: string
-		if kind != .No_FC {
+		rank, _ := grades.parse_rank(m.best.rank)
+		switch kind {
+		case .Only_Mods, .All_Mods:
 			extra = TF(.Score_Mods_Extra, m.best.mods, decimal(fmt.tprintf("%.2f", m.best.accuracy * 100)))
-		} else {
+		case .No_FC:
 			extra = TF(.Score_Combo_Extra, m.max_combo, m.min_misses)
+		case .FC_No_SS:
+			// the full combo nearest to an SS, with its own grade
+			rank, _ = grades.parse_rank(m.best_fc.rank)
+			fc_mods := m.best_fc.mods != "" ? m.best_fc.mods : "NM"
+			extra = TF(.Score_FC_Extra, decimal(fmt.tprintf("%.2f", m.best_fc.accuracy * 100)), fc_mods)
 		}
 		if have_db && !(m.beatmap_id in local) {
 			not_local += 1
 			extra = fmt.tprintf("%s%s", extra, T(.Graded_Not_Local))
 		}
-		rank, _ := grades.parse_rank(m.best.rank)
 		add_map_line(s, TF(.Graded_Line, ranks_text({rank}), m.artist, m.title, m.version, info, m.beatmap_id, extra), m.beatmap_id)
 		export_add(s, name, m.beatmap_id)
 		free_all(context.temp_allocator)
@@ -530,7 +544,9 @@ run_score_list :: proc(job: ^Job) {
 		add_line(s, TF(.Scores_Unknown, unknown))
 	}
 	click_hint(s)
-	if kind != .No_FC {
+	if kind == .FC_No_SS {
+		finish(s, TF(.FC_No_SS_Summary, len(maps), not_local))
+	} else if by_mods {
 		// the status line spells out the choice: "EZ/NF" for any, "EZ+NF" for all
 		said := less_mods_text(job.less_mods, kind == .All_Mods ? '+' : '/')
 		finish(s, TF(.Only_Mods_Summary, len(maps), said, not_local))

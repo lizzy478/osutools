@@ -287,6 +287,9 @@ main :: proc() {
 			if test.auto_only_mods && frame == 5 {
 				start_grades(app, .Grades_Only_Mods)
 			}
+			if test.auto_fc_ss && frame == 5 {
+				start_grades(app, .Grades_FC_No_SS)
+			}
 			if test.auto_no_fc && frame == 5 {
 				start_grades(app, .Grades_No_FC)
 			}
@@ -443,7 +446,7 @@ draw_ui :: proc(app: ^App) {
 		// some downloads come without a size: show only what arrived so far
 		got := size > 0 ? fmt.tprintf("%s / %s", format_bytes(now), format_bytes(size)) : format_bytes(now)
 		stats = CF(.Stats_Download, done, total, got)
-	case .Grades_Scan, .Grades_Select, .Grades_Split, .Grades_List, .Grades_Only_Mods, .Grades_No_FC, .Grades_History:
+	case .Grades_Scan, .Grades_Select, .Grades_Split, .Grades_List, .Grades_Only_Mods, .Grades_No_FC, .Grades_FC_No_SS, .Grades_History:
 		stats = CF(.Stats_Lookups, done, total)
 	case .Db_Check:
 		stats = CF(.Stats_Db, done, total)

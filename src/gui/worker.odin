@@ -22,6 +22,7 @@ Job_Kind :: enum {
 	Grades_List,     // list the maps with chosen grades (cache only)
 	Grades_Only_Mods, // list the maps passed only with EZ / HT / NF (cache only)
 	Grades_No_FC,    // list the maps without a full combo (cache only)
+	Grades_FC_No_SS, // list the maps with a full combo but no SS (cache only)
 	Grades_History,  // list the stored profile counter checks (cache only)
 	Db_Check,        // compare osu!.db with the Songs folder (read-only)
 	Db_Online,       // ask the mirror whether the candidate sets hold old versions (read-only)
@@ -164,7 +165,7 @@ start_job :: proc(job: Job) {
 		clear_cands(s)
 	}
 	#partial switch job.kind {
-	case .Grades_Scan, .Grades_Select, .Grades_Split, .Grades_List, .Grades_Only_Mods, .Grades_No_FC, .Grades_History, .Db_Grades, .Db_Check, .Db_Online, .Db_Online_All, .Score_Farm:
+	case .Grades_Scan, .Grades_Select, .Grades_Split, .Grades_List, .Grades_Only_Mods, .Grades_No_FC, .Grades_FC_No_SS, .Grades_History, .Db_Grades, .Db_Check, .Db_Online, .Db_Online_All, .Score_Farm:
 		clear_exports(s)
 	}
 	if job.kind == .Db_Check || job.kind == .Db_Online || job.kind == .Db_Online_All {
@@ -248,7 +249,7 @@ worker_proc :: proc(t: ^thread.Thread) {
 		run_splits(job)
 	case .Grades_List:
 		run_graded(job)
-	case .Grades_Only_Mods, .Grades_No_FC:
+	case .Grades_Only_Mods, .Grades_No_FC, .Grades_FC_No_SS:
 		run_score_list(job)
 	case .Grades_History:
 		run_history(job)

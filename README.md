@@ -190,8 +190,10 @@ Your osu! name is set under **Settings** (filled in from `osu!.db` on the first 
   gold S among many silver ones. With "Also by the grade osu!stable shows", maps count by either grade.
 - **Passed only with these mods** lists the maps where every score you set uses the ticked mods (EZ, HT, NF):
   the ones still to pass without them. With **any**, each score needs at least one of them ("OT: with EZ HT NF");
-  with **all**, each score needs all of them together ("OT: with EZ+NF"). **Without full combo** lists the maps
-  where none of your scores is a full combo, with your best combo and fewest misses ("OT: no FC").
+  with **all**, each score needs all of them together ("OT: with EZ+NF"). **No full combo** lists the maps
+  where none of your scores is a full combo, with your best combo and fewest misses ("OT: no FC"). **FC, no SS**
+  is the other way round: maps where you have a full combo but no SS, often only a few 100s away from one. They
+  come nearest to an SS first, with the accuracy, mods and grade of that full combo ("OT: FC no SS").
 - **Click a map** in any of these lists (also in the Database tab's grade comparison) to see all your stored
   scores on it: date, mode, grade, accuracy, mods, combo / full combo, misses, pp, classic and standardised score.
   The one osu!stable shows (highest classic score) and the one the website counts are marked.
