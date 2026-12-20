@@ -14,7 +14,6 @@ import collectiondb "../collectiondb"
 import config "../config"
 import dbcheck "../dbcheck"
 import grades "../grades"
-import osuclean "../osuclean"
 import osudb "../osudb"
 import web "../web"
 
@@ -119,8 +118,7 @@ start_db_check :: proc(app: ^App) {
 	app.noted_lines = 0
 	app.list_scroll, app.list_active = 0, -1
 	set_message(app, "")
-	root := app.install_kind == .Stable ? app.install_root : ""
-	start_job({kind = .Db_Check, shared = &app.shared, songs = songs_path(app), db_contents = app.db_contents, osu_running = osuclean.osu_stable_running(root)})
+	start_job({kind = .Db_Check, shared = &app.shared, songs = songs_path(app), db_contents = app.db_contents})
 }
 
 start_db_online :: proc(app: ^App) {
@@ -218,9 +216,7 @@ run_db_check :: proc(job: ^Job) {
 
 	add_line(s, TF(.Db_File_Info, db_path, r.db_version, r.db_maps, filetime_text(r.db_time)))
 	add_line(s, TF(.Db_Disk_Info, r.disk_folders, r.disk_files, job.db_contents ? TF(.Db_Read_Info, r.files_read) : T(.Db_Not_Read)))
-	if job.osu_running {
-		add_line(s, T(.Db_Osu_Running))
-	}
+	note_osu_running(s, job.songs, db_path)
 
 	headers := [dbcheck.Kind]Text{
 		.Missing_Folder = .Db_H_Missing_Folder,

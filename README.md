@@ -69,6 +69,10 @@ line under the tabs shows which Songs folder is used (click it to change). On th
 **Detect** in the settings, osutools looks for osu!stable: a running osu!, the install Windows knows from osu!'s
 file types and `osu://` links, `%LOCALAPPDATA%\osu!`, and `osu!` or `Games\osu!` at the root of a local drive.
 A Songs folder moved elsewhere is found through `BeatmapDirectory` in that install's `osu!.<user>.cfg`.
+At the right end of that line osutools shows what osu! is up to: **osu! running since 13:54** and **N sets
+waiting for import (F5)** (downloaded `.osz` osu! has not imported yet). Lists read from `osu!.db` say so when
+osu! is running (grades, played marks and new maps of the session may be missing until it closes) and when
+`osu!.db` does not match the Songs folder (folders osu! doesn't know yet, or listed ones that are gone: F5).
 Rest the mouse on an option for a short explanation. Result lists scroll along while they fill.
 
 ### Database

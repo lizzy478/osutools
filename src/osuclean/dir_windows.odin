@@ -70,3 +70,26 @@ long_path :: proc(path: string) -> string {
 	}
 	return p
 }
+
+// How many files in `dir` end in .osz (downloaded sets osu! has not imported
+// yet, in a Songs folder). Asks Windows for *.osz only: quick even next to
+// tens of thousands of folders.
+count_osz :: proc(dir: string) -> int {
+	pattern := win.utf8_to_wstring(long_path(strings.concatenate({strings.trim_right(dir, "\\/"), "\\*.osz"}, context.temp_allocator)), context.temp_allocator)
+	data: win.WIN32_FIND_DATAW
+	h := win.FindFirstFileW(pattern, &data)
+	if h == win.INVALID_HANDLE_VALUE {
+		return 0
+	}
+	defer win.FindClose(h)
+	n := 0
+	for {
+		if data.dwFileAttributes & win.FILE_ATTRIBUTE_DIRECTORY == 0 {
+			n += 1
+		}
+		if !win.FindNextFileW(h, &data) {
+			break
+		}
+	}
+	return n
+}

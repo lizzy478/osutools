@@ -177,6 +177,7 @@ run_db_played :: proc(job: ^Job) {
 		db_finish_text(s, TF(.Db_Error, db_path, err))
 		return
 	}
+	note_osu_db(s, job.songs, db_path, &db)
 
 	// beatmap id -> date of the newest score on it (any mode), from the scan
 	newest := make(map[int]i64)

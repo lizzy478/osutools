@@ -108,7 +108,6 @@ Job :: struct {
 	recycle:         bool, // Clean: to the Recycle Bin (else permanently)
 	db_contents:     bool, // Db_Check: read every .osu file
 	recheck:         bool, // Db_Online_All: ask about sets the cache has an answer for too
-	osu_running:     bool, // Db_Check: osu! was running at the start
 	remove_unranked: bool, // Clean: confirm pending sets at the mirror, then delete them
 	remove_duplicates: bool, // Clean: delete copies of sets that are in more than one folder
 	remove_outdated: bool, // Clean: also copies the mirror shows to be older versions of another copy

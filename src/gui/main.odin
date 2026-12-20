@@ -114,6 +114,7 @@ App :: struct {
 	update_check:    bool,   // Settings: ask GitHub for a newer release at startup (update.odin)
 	update_date:     string, // day of the last answer ("2026-12-19"): once a day
 	update_latest:   string, // latest release then ("0.41.0")
+	osu_state:       Osu_State, // osu! running, .osz waiting: shown in the Songs folder line
 	farm_mods:       [Farm_Mod]bool,
 }
 
@@ -383,6 +384,10 @@ draw_ui :: proc(app: ^App) {
 	if has_link {
 		line_r.width = link.x - line_r.x - 8
 	}
+	state, has_state := osu_state_rect(app, line_r)
+	if has_state {
+		line_r.width = state.x - line_r.x - 8
+	}
 	rl.GuiLabel(line_r, line)
 	tip(app, line_r, .Tip_Songs_Line)
 	if !rl.GuiIsLocked() && rl.CheckCollisionPointRec(rl.GetMousePosition(), line_r) {
@@ -395,6 +400,9 @@ draw_ui :: proc(app: ^App) {
 	}
 	if has_link {
 		draw_update_link(app, link)
+	}
+	if has_state {
+		draw_osu_state(app, state)
 	}
 	y += 36
 

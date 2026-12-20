@@ -109,6 +109,7 @@ run_grades :: proc(job: ^Job) {
 	db: osudb.Database
 	if db_path, found := osudb.find_database(job.songs, context.temp_allocator); found {
 		db, _ = osudb.load(db_path)
+		note_osu_db(s, job.songs, db_path, &db)
 	}
 	local := grades.local_set_ids(job.songs, &db)
 	defer delete(local)
@@ -392,6 +393,7 @@ run_graded :: proc(job: ^Job) {
 	db: osudb.Database
 	if db_path, found := osudb.find_database(job.songs, context.temp_allocator); found {
 		db, _ = osudb.load(db_path)
+		note_osu_db(s, job.songs, db_path, &db)
 	}
 	local := grades.local_map_ids(&db)
 	defer delete(local)
@@ -476,6 +478,7 @@ run_score_list :: proc(job: ^Job) {
 	db: osudb.Database
 	if db_path, found := osudb.find_database(job.songs, context.temp_allocator); found {
 		db, _ = osudb.load(db_path)
+		note_osu_db(s, job.songs, db_path, &db)
 	}
 	local := grades.local_map_ids(&db)
 	defer delete(local)

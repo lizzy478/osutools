@@ -343,6 +343,7 @@ gather_clean :: proc(job: ^Job, plan: ^osuclean.Plan) -> bool {
 			add_line(s, TF(.Db_Error, db_path, err))
 			return false
 		}
+		note_db_out_of_date(s, job.songs, &db) // cleaning needs osu! closed: no running note
 		if uses_grades {
 			ids = osudb.id_table(&db)
 			job.opts.grades.ids = &ids

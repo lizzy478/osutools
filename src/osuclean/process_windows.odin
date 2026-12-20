@@ -46,6 +46,46 @@ osu_stable_running :: proc(install: string) -> bool {
 	return false
 }
 
+// When the running osu!stable of this install (any install for "") was
+// started, as FILETIME ticks (100 ns since 1601, UTC); 0 = start unknown.
+// running is false when none runs. Lazer is left out like in osu_stable_running.
+stable_started :: proc(install: string) -> (started: i64, running: bool) {
+	snap := win.CreateToolhelp32Snapshot(win.TH32CS_SNAPPROCESS, 0)
+	if snap == win.INVALID_HANDLE_VALUE {
+		return
+	}
+	defer win.CloseHandle(snap)
+	entry := win.PROCESSENTRY32W{dwSize = size_of(win.PROCESSENTRY32W)}
+	for more := win.Process32FirstW(snap, &entry); more; more = win.Process32NextW(snap, &entry) {
+		name, _ := win.wstring_to_utf8(cstring16(&entry.szExeFile[0]), -1, context.temp_allocator)
+		if !strings.equal_fold(name, "osu!.exe") {
+			continue
+		}
+		path, known := process_path(entry.th32ProcessID)
+		if !known {
+			return 0, true // can't tell which: counts as running, start unknown
+		}
+		if strings.contains(strings.to_lower(path, context.temp_allocator), "osulazer") {
+			continue
+		}
+		dir := path[:max(strings.last_index_byte(path, '\\'), 0)]
+		if install != "" && !strings.equal_fold(strings.trim_right(dir, "\\"), strings.trim_right(install, "\\/")) {
+			continue
+		}
+		h := win.OpenProcess(win.PROCESS_QUERY_LIMITED_INFORMATION, false, entry.th32ProcessID)
+		if h == nil {
+			return 0, true
+		}
+		defer win.CloseHandle(h)
+		created, exited, kernel, user: win.FILETIME
+		if !win.GetProcessTimes(h, &created, &exited, &kernel, &user) {
+			return 0, true
+		}
+		return i64(created.dwHighDateTime) << 32 | i64(created.dwLowDateTime), true
+	}
+	return
+}
+
 // The program path of a running osu!stable (not lazer), if one runs.
 running_stable_exe :: proc() -> (path: string, ok: bool) {
 	snap := win.CreateToolhelp32Snapshot(win.TH32CS_SNAPPROCESS, 0)

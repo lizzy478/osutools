@@ -358,6 +358,7 @@ run_import_check :: proc(job: ^Job) {
 	defer osudb.destroy(&db)
 	if db_path, found := osudb.find_database(job.songs, context.temp_allocator); found {
 		db, _ = osudb.load(db_path)
+		note_osu_db(s, job.songs, db_path, &db)
 	}
 	have := make(map[string]bool, len(db.beatmaps))
 	defer delete(have)
@@ -734,6 +735,7 @@ run_backup_check :: proc(job: ^Job) {
 	defer osudb.destroy(&db)
 	if db_path, found := osudb.find_database(job.songs, context.temp_allocator); found {
 		db, _ = osudb.load(db_path)
+		note_osu_db(s, job.songs, db_path, &db)
 	}
 	have := make(map[string]bool, len(db.beatmaps))
 	defer delete(have)

@@ -237,6 +237,7 @@ run_farm :: proc(job: ^Job) {
 		farm_finish(s, TF(.Col_Db_Error, db_path, derr))
 		return
 	}
+	note_osu_db(s, job.songs, db_path, &db)
 	data_dir := config.data_dir()
 	defer delete(data_dir)
 	cache_file := fmt.aprintf("%s\\score_cache.txt", data_dir)
