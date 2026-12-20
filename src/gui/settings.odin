@@ -88,8 +88,8 @@ save_settings :: proc(app: ^App) {
 	fmt.sbprintfln(&b, "farm_exclude=%d", app.farm_exclude)
 	flag(&b, "log_files", app.log_files)
 	flag(&b, "update_check", app.update_check)
-	if app.update_date != "" {
-		fmt.sbprintfln(&b, "update_date=%s", app.update_date)
+	if app.update_time > 0 {
+		fmt.sbprintfln(&b, "update_time=%d", app.update_time)
 		fmt.sbprintfln(&b, "update_latest=%s", app.update_latest)
 	}
 	for on, m in app.farm_mods {
@@ -188,9 +188,10 @@ load_settings :: proc(app: ^App) {
 			}
 		case "log_files":         app.log_files = on
 		case "update_check":      app.update_check = on
-		case "update_date":
-			delete(app.update_date)
-			app.update_date = strings.clone(value)
+		case "update_time": // older versions wrote update_date (once a day): ignored, so the next start asks
+			if n, ok := strconv.parse_i64(value); ok {
+				app.update_time = n
+			}
 		case "update_latest":
 			delete(app.update_latest)
 			app.update_latest = strings.clone(value)

@@ -1,7 +1,6 @@
 package main
 
 import "core:encoding/json"
-import "core:fmt"
 import "core:strconv"
 import "core:strings"
 import "core:sync"
@@ -12,12 +11,14 @@ import rl "vendor:raylib"
 import version "../version"
 import web "../web"
 
-// Update check: once a day at startup (if ticked in the settings) osutools
-// asks GitHub for the latest release. A newer version shows a link in the
+// Update check: at startup (if ticked in the settings), at most every
+// UPDATE_EVERY, osutools asks GitHub for the latest release. A newer version shows a link in the
 // Songs folder line that opens the release page. Nothing is downloaded.
 
 UPDATE_API :: "https://api.github.com/repos/lizzy478/osutools/releases/latest"
 UPDATE_PAGE :: version.REPO + "/releases/latest"
+// GitHub allows 60 unauthenticated requests an hour: this is far below
+UPDATE_EVERY :: 2 * 60 * 60 // seconds
 
 @(private = "file")
 Update_State :: struct {
@@ -30,17 +31,11 @@ Update_State :: struct {
 @(private = "file")
 update_state: Update_State
 
-// "2026-12-19", local date
-@(private = "file")
-today :: proc(allocator := context.temp_allocator) -> string {
-	now, _ := time.time_to_datetime(time.now())
-	return fmt.aprintf("%04d-%02d-%02d", now.year, now.month, now.day, allocator = allocator)
-}
-
-// Starts the check in the background, if it is on and not done today
-// (`force`: test switch, asks anyway).
+// Starts the check in the background, if it is on and the last answer is
+// older than UPDATE_EVERY (`force`: test switch, asks anyway).
 start_update_check :: proc(app: ^App, force := false) {
-	if !force && (!app.update_check || app.update_date == today()) {
+	now := time.to_unix_seconds(time.now())
+	if !force && (!app.update_check || (app.update_time > 0 && now - app.update_time < UPDATE_EVERY && now >= app.update_time)) {
 		return
 	}
 	update_state.worker = thread.create_and_start(update_proc)
@@ -92,8 +87,7 @@ poll_update_check :: proc(app: ^App) {
 	}
 	delete(app.update_latest)
 	app.update_latest = latest
-	delete(app.update_date)
-	app.update_date = today(context.allocator)
+	app.update_time = time.to_unix_seconds(time.now())
 	save_settings(app)
 }
 

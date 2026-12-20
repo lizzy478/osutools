@@ -112,7 +112,7 @@ App :: struct {
 	farm_exclude:    Farm_Exclude,
 	log_files:       bool, // Settings: write logs\osutools-<date>.log
 	update_check:    bool,   // Settings: ask GitHub for a newer release at startup (update.odin)
-	update_date:     string, // day of the last answer ("2026-12-19"): once a day
+	update_time:     i64,    // unix seconds of the last answer: asked again after UPDATE_EVERY
 	update_latest:   string, // latest release then ("0.41.0")
 	osu_state:       Osu_State, // osu! running, .osz waiting: shown in the Songs folder line
 	farm_mods:       [Farm_Mod]bool,

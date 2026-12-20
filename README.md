@@ -276,7 +276,7 @@ its data folder, one file a day: each search, scan, check and download with its 
 
 ### Update check
 
-*Settings → Check for a new version at startup* (on by default): once a day at startup osutools asks GitHub for
+*Settings → Check for a new version at startup* (on by default): at startup, at most every two hours, osutools asks GitHub for
 its latest release (`api.github.com/repos/lizzy478/osutools/releases/latest`). Only that request goes out, with
 nothing about you or your osu! files. When there is a newer version, the right end of the Songs folder line shows
 "osutools x.y.z is out"; a click opens the release page. Nothing is downloaded or installed by itself: unpack the
