@@ -21,8 +21,10 @@ Everything else (videos, storyboards, hitsounds, skin elements, junk) goes.
 
 Usage: osuclean [options]
 
-  --songs <path>  Songs folder. Default: .\Songs, otherwise the folder set in
-                  %LOCALAPPDATA%\osu!\osu!.<user>.cfg (BeatmapDirectory)
+  --songs <path>  Songs folder. Default: .\Songs, otherwise the one of the first
+                  osu!stable install found (running osu!, registry,
+                  %LOCALAPPDATA%\osu!, X:\osu!), BeatmapDirectory in its
+                  osu!.<user>.cfg respected
   --delete        actually delete files. Without it, nothing is touched (dry run)
   --recycle       move files to the Recycle Bin instead of deleting them.
                   The bin of the Songs drive is checked first: if it is off,

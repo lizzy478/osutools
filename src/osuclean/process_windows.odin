@@ -46,6 +46,26 @@ osu_stable_running :: proc(install: string) -> bool {
 	return false
 }
 
+// The program path of a running osu!stable (not lazer), if one runs.
+running_stable_exe :: proc() -> (path: string, ok: bool) {
+	snap := win.CreateToolhelp32Snapshot(win.TH32CS_SNAPPROCESS, 0)
+	if snap == win.INVALID_HANDLE_VALUE {
+		return
+	}
+	defer win.CloseHandle(snap)
+	entry := win.PROCESSENTRY32W{dwSize = size_of(win.PROCESSENTRY32W)}
+	for more := win.Process32FirstW(snap, &entry); more; more = win.Process32NextW(snap, &entry) {
+		name, _ := win.wstring_to_utf8(cstring16(&entry.szExeFile[0]), -1, context.temp_allocator)
+		if !strings.equal_fold(name, "osu!.exe") {
+			continue
+		}
+		if p, known := process_path(entry.th32ProcessID); known && !strings.contains(strings.to_lower(p, context.temp_allocator), "osulazer") {
+			return p, true
+		}
+	}
+	return
+}
+
 @(private = "file")
 process_path :: proc(pid: win.DWORD) -> (path: string, ok: bool) {
 	h := win.OpenProcess(win.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)

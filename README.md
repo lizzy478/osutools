@@ -65,8 +65,11 @@ leftover files, `Thumbs.db`, unused images and sounds.
 The window has five tabs: **Download beatmaps**, **Grades**, **Score farming**, **Clean Songs** and **Database**.
 Language, the design (light, dark or cute pink), your osu! name, the Songs folder, osu! API access, backups, the log
 and About are under **Settings** (top right); the
-line under the tabs shows which Songs folder is used (click it to change). Rest the mouse on an option for a
-short explanation. Result lists scroll along while they fill.
+line under the tabs shows which Songs folder is used (click it to change). On the first start, and with
+**Detect** in the settings, osutools looks for osu!stable: a running osu!, the install Windows knows from osu!'s
+file types and `osu://` links, `%LOCALAPPDATA%\osu!`, and `osu!` or `Games\osu!` at the root of a local drive.
+A Songs folder moved elsewhere is found through `BeatmapDirectory` in that install's `osu!.<user>.cfg`.
+Rest the mouse on an option for a short explanation. Result lists scroll along while they fill.
 
 ### Database
 ![Database](docs/screenshot-database.png)

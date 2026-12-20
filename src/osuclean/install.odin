@@ -52,32 +52,12 @@ check_install :: proc(songs: string, allocator := context.allocator) -> (kind: I
 	return .Unknown, ""
 }
 
-// Install folders whose osu!.<user>.cfg points BeatmapDirectory at `songs`.
+// The install whose osu!.<user>.cfg points BeatmapDirectory at `songs`.
 @(private = "file")
 stable_root_for :: proc(songs: string) -> (root: string, ok: bool) {
-	local := os.get_env("LOCALAPPDATA", context.temp_allocator)
-	if local == "" {
-		return
-	}
-	osu_dir := join2(local, "osu!")
-	infos, err := os.read_all_directory_by_path(osu_dir, context.temp_allocator)
-	if err != nil {
-		return
-	}
-	for info in infos {
-		name := strings.to_lower(info.name, context.temp_allocator)
-		if info.type != .Regular || !strings.has_prefix(name, "osu!.") || !strings.has_suffix(name, ".cfg") {
-			continue
-		}
-		dir, found := read_cfg_value(info.fullpath, "BeatmapDirectory")
-		if !found || dir == "" {
-			continue
-		}
-		if !os.is_absolute_path(dir) {
-			dir = join2(osu_dir, dir)
-		}
-		if strings.equal_fold(strings.trim_right(dir, "\\/"), songs) {
-			return osu_dir, true
+	for dir in stable_installs() {
+		if strings.equal_fold(songs_of_install(dir, context.temp_allocator), strings.trim_right(songs, "\\/")) {
+			return dir, true
 		}
 	}
 	return
